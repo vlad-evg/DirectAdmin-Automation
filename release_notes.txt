@@ -1,0 +1,23 @@
+0.2.0 (2026-12-08)
+Development version: not for production servers, not public.
+
+First working version of the DirectAdmin plugin, on the same shared code as the cPanel and Plesk plugins.
+
+- Customers add a certificate token on their own page (Extra Features > SSL Certificates), pick the domain
+  and give a contact. The plugin makes the key, places the order and puts the validation file on the
+  website (or the DNS record, when the domain's DNS is on this server).
+- When the certificate is issued it is installed through DirectAdmin's own certificate settings, and
+  DirectAdmin's built-in Let's Encrypt is told to leave that domain alone. When a replaced certificate no
+  longer covers a website, that website goes back to DirectAdmin's own certificates.
+- A background run every ten minutes (started by the server, run as each customer) checks orders, installs
+  new certificates, replaces them before they end and warns about orders that end soon. Changes in
+  DirectAdmin (a domain removed or renamed, a certificate changed, a user removed) start a run for that user.
+- Administrator page: every customer's certificates, "Check all customers now", test mode, branding, links,
+  alert e-mails and the activity log.
+
+Known limits: the certificate covers the domain and its www address; mail, ftp, pop and smtp addresses keep
+DirectAdmin's own certificate. Subdomains and domain pointers are not offered yet. Certificates cannot be
+downloaded from the page yet. Resellers see only their own domains.
+
+0.1.0 (2026-12-06)
+Plan only: the plugin was planned on the shared core (third panel after cPanel and Plesk).

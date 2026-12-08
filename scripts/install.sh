@@ -1,0 +1,33 @@
+#!/bin/sh
+# Run by DirectAdmin (as root) when the plugin is installed or updated: owners, modes, data folder, cron entry.
+DIR=$(cd "$(dirname "$0")/.." && pwd)
+cd "$DIR" || exit 1
+# DirectAdmin names the plugin's folder after the uploaded file: the package has to be uploaded as sslplugin.tar.gz
+if [ "$(basename "$DIR")" != sslplugin ]; then
+  echo "Please upload the package as sslplugin.tar.gz (it was installed as $(basename "$DIR")). Remove this entry and install again."
+  exit 1
+fi
+
+chown -R diradmin:diradmin "$DIR"
+find "$DIR" -type d -exec chmod 0755 {} \;
+find "$DIR" -type f -exec chmod 0644 {} \;
+chmod 0755 user/*.html admin/*.html hooks/*.sh scripts/*.sh
+
+# data/: config.json is read by the user pages (0644); index.json and job.log are root's (0600)
+mkdir -p data
+chown root:root data
+chmod 0755 data
+[ -f data/config.json ] || printf '{"environment":"production"}\n' > data/config.json
+chown root:root data/config.json
+chmod 0644 data/config.json
+
+# the background job: every ten minutes, plus a daily look whether the websites still exist
+cat > /etc/cron.d/sslplugin <<CRON
+# SSL Certificates plugin for DirectAdmin: background runs (as each user, started by root)
+*/10 * * * * root /usr/local/bin/php -n $DIR/bin/scheduler.php >/dev/null 2>&1
+37 4 * * * root /usr/local/bin/php -n $DIR/bin/scheduler.php --sites >/dev/null 2>&1
+CRON
+chmod 0644 /etc/cron.d/sslplugin
+
+echo "Plugin Installed!"
+exit 0

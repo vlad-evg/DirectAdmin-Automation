@@ -1,0 +1,74 @@
+#!/usr/local/bin/php -nq
+<?php
+
+declare(strict_types=1);
+
+/**
+ * DirectAdmin user side: the plugin's one page (Extra Features → SSL Certificates). DirectAdmin runs it as the
+ * logged-in user and puts what it prints into its own page. It only connects the parts; what happens is decided
+ * by the shared core (SslPlugin\Web\App). Nothing here names the seller: the user side is white-label.
+ */
+
+require dirname(__DIR__) . '/core/src/Autoload.php';
+
+use SslPlugin\Config;
+use SslPlugin\DirectAdmin\Api;
+use SslPlugin\DirectAdmin\Panel;
+use SslPlugin\DirectAdmin\Plugin;
+use SslPlugin\Gateway\Client;
+use SslPlugin\Gateway\CurlTransport;
+use SslPlugin\Store\AccountStore;
+use SslPlugin\Store\ServerId;
+use SslPlugin\View\View;
+use SslPlugin\Web\App;
+use SslPlugin\Web\FormGuard;
+
+Plugin::boot();
+$core   = dirname(__DIR__) . '/core';
+$config = Config::load(Plugin::CONFIG);
+// forms are tied to this login session: DirectAdmin's session key is known only to this session
+$guard  = new FormGuard((string)getenv('SESSION_KEY'), (string)getenv('USERNAME'));
+$view   = new View($core . '/templates', ['self' => 'index.html', 'guard' => $guard]);
+
+try {
+    if (posix_geteuid() === 0) {
+        throw new RuntimeException('The user page never runs as root.');
+    }
+    [$method, $query, $post] = Plugin::request();
+    $account = posix_getpwuid(posix_geteuid());
+    $store   = new AccountStore((string)($account['dir'] ?? ''), ServerId::current());
+    $app     = new App(
+        $store,
+        new Client(new CurlTransport(), $config->environment()),
+        $config,
+        $guard,
+        $view,
+        new Panel(Api::fromPage(), (string)($account['dir'] ?? ''), $store->directory()),
+        \SslPlugin\Panel\WebLook::fetch(...),
+    );
+    $content = $app->handle($method, $query, $post);
+} catch (Throwable $e) {
+    // never a blank page or a PHP error for the user; the detail goes to DirectAdmin's error log
+    error_log('sslplugin: ' . get_class($e) . ': ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
+    $content = $view->render('cpanel/problem', ['title' => 'Something went wrong', 'text' => 'The page could not be shown.', 'code' => 'PAGE']);
+}
+
+$accent = $config->accentColour();
+$brand  = $config->brandName();
+$logo   = $config->logo();
+$help   = $config->supportUrl();
+?>
+<style><?= (string)@file_get_contents($core . '/assets/sslplugin.css') ?>
+.sp{max-width:1100px;margin:0 auto;padding:8px 4px;text-align:left}
+</style>
+<div class="sp"<?= $accent !== '' ? ' style="--sp-accent:' . View::e($accent) . '"' : '' ?>>
+<?php if ($logo !== ''): ?>
+    <div class="sp-brand"><img src="<?= View::e($logo) ?>" alt="<?= View::e($brand !== '' ? $brand : 'Logo') ?>"></div>
+<?php elseif ($brand !== ''): ?>
+    <div class="sp-brand"><span><?= View::e($brand) ?></span></div>
+<?php endif; ?>
+<?= $content ?>
+<?php if ($help !== ''): ?>
+    <p class="sp-small sp-muted sp-foot">Need help? <a href="<?= View::e($help) ?>" target="_blank" rel="noopener noreferrer">Contact support</a></p>
+<?php endif; ?>
+</div>

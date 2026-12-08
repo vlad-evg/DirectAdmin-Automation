@@ -1,0 +1,110 @@
+<?php
+
+declare(strict_types=1);
+
+namespace SslPlugin\DirectAdmin;
+
+use SslPlugin\View\View;
+use SslPlugin\Web\FormGuard;
+use SslPlugin\Whm\Overview;
+use SslPlugin\Whm\Settings;
+
+/**
+ * The administrator's pages (Extra Features → SSL Certificates at admin level, run as root):
+ *   ?page=          every user's certificates, from the overview the scheduler keeps; POST do=run starts a run
+ *   ?page=settings  test mode, branding, links, alert e-mails (the same checks as the cPanel and Plesk plugins)
+ *   ?page=log       what the background runs did lately
+ */
+final class AdminApp
+{
+    public function __construct(private readonly FormGuard $guard, private readonly View $view)
+    {
+    }
+
+    /**
+     * @param array<string,mixed> $query
+     * @param array<string,mixed> $post
+     */
+    public function handle(string $method, array $query, array $post): string
+    {
+        return match ($query['page'] ?? '') {
+            'settings' => $this->settings($method, $post),
+            'log'      => $this->view->render('directadmin/log', ['lines' => Plugin::tail(200), 'version' => Plugin::version()]),
+            default    => $this->overview($method, $post),
+        };
+    }
+
+    /** @param array<string,mixed> $post */
+    private function overview(string $method, array $post): string
+    {
+        $flash = null;
+        if ($method === 'POST') {
+            if (($post['do'] ?? '') === 'run' && $this->guard->accepts('run', $method, $post)) {
+                $flash = self::startRun()
+                    ? ['tone' => 'success', 'title' => 'A run was started', 'text' => 'Every user is checked now. Reload this page in a minute to see the result.']
+                    : ['tone' => 'danger', 'title' => 'The run could not be started', 'text' => 'The next scheduled run will do the same within ten minutes.'];
+            } else {
+                $flash = ['tone' => 'warning', 'title' => 'Nothing was changed', 'text' => 'The page was open for too long. Please try again.'];
+            }
+        }
+        $overview = Overview::load(Plugin::INDEX);
+        $rows     = [];
+        foreach ($overview->rows as $row) {
+            $rows[] = ['owner' => (string)$row['account']] + $row;
+        }
+
+        return $this->view->render('directadmin/overview', [
+            'flash'     => $flash,
+            'rows'      => $rows,
+            'counts'    => $overview->counts,
+            'writtenAt' => $overview->writtenAt,
+            'scheduled' => is_file('/etc/cron.d/' . Plugin::ID),
+            'sandbox'   => Settings::current(Plugin::CONFIG)['environment'] === 'sandbox',
+            'version'   => Plugin::version(),
+            'pages'     => '/CMD_PLUGINS/' . Plugin::ID . '/index.html',
+        ]);
+    }
+
+    /** @param array<string,mixed> $post */
+    private function settings(string $method, array $post): string
+    {
+        $state = ['values' => Settings::current(Plugin::CONFIG), 'errors' => [], 'flash' => null, 'version' => Plugin::version()];
+        if ($method !== 'POST') {
+            return $this->view->render('directadmin/settings', $state);
+        }
+        if (!$this->guard->accepts('settings', $method, $post)) {
+            $state['flash'] = ['tone' => 'warning', 'title' => 'Nothing was saved', 'text' => 'The page was open for too long. Please check the form and save again.'];
+
+            return $this->view->render('directadmin/settings', $state);
+        }
+        $checked         = Settings::fromForm($post);
+        $state['values'] = $checked['values'];
+        $state['errors'] = $checked['errors'];
+        if ($checked['errors'] !== []) {
+            $state['flash'] = ['tone' => 'danger', 'title' => 'Please check the marked fields', 'text' => 'Nothing was saved.'];
+        } elseif (!Settings::save($checked['values'], Plugin::CONFIG)) {
+            $state['flash'] = ['tone' => 'danger', 'title' => 'The settings could not be saved', 'text' => 'The settings file could not be written.'];
+        } else {
+            // the user pages run as each user and read it: readable, written by root only
+            @chmod(Plugin::CONFIG, 0644);
+            Plugin::log('settings saved (test mode ' . ($checked['values']['environment'] === 'sandbox' ? 'on' : 'off') . ')');
+            $state['flash'] = ['tone' => 'success', 'title' => 'Settings saved', 'text' => 'They apply to every user from the next page view.'];
+        }
+
+        return $this->view->render('directadmin/settings', $state);
+    }
+
+    /** Starts the scheduler in the background, detached from this page. */
+    private static function startRun(): bool
+    {
+        if (!function_exists('posix_geteuid') || posix_geteuid() !== 0) {
+            return false;
+        }
+        $command = 'exec ' . escapeshellarg(Plugin::PHP) . ' -n ' . escapeshellarg(Plugin::DIR . '/bin/scheduler.php') . ' --now --sites';
+        $shell   = is_executable('/usr/bin/setsid') ? '/usr/bin/setsid ' : '';
+        exec($shell . '/bin/sh -c ' . escapeshellarg($command) . ' </dev/null >/dev/null 2>&1 &', $out, $code);
+        Plugin::log('check of all customers started from the administrator page');
+
+        return $code === 0;
+    }
+}

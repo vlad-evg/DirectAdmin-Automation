@@ -1,0 +1,27 @@
+#!/bin/bash
+# qa.sh [lint|install|all]  - builds, copies the build to the DirectAdmin dev server and checks it with the
+# server's own PHP (this Windows machine has no PHP). "install" packs the build on the server and installs it
+# the way an administrator does: through DirectAdmin's plugin manager (POST /api/plugin-manager/plugins/install-file).
+#   The server and the SSH key come from QA_HOST / QA_KEY, set in the environment or in tools/qa.env (not in git).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+[ -f tools/qa.env ] && . tools/qa.env
+HOST="${QA_HOST:?set QA_HOST or create tools/qa.env}"
+KEY="${QA_KEY:?set QA_KEY or create tools/qa.env}"
+DIR="dadev/sslplugin"
+PHP=/usr/local/bin/php
+WHAT="${1:-all}"
+S() { ssh -i "$KEY" -o BatchMode=yes -o LogLevel=ERROR "$HOST" "$@"; }
+
+bash tools/build.sh
+tar -czf - -C dist/build . | S "rm -rf $DIR && mkdir -p $DIR && tar -xzf - -C $DIR"
+
+if [ "$WHAT" = lint ] || [ "$WHAT" = all ]; then
+  S "cd $DIR && fail=0; for f in \$(find . -name '*.php' -o -name '*.html' -path './user/*' -o -name '*.html' -path './admin/*'); do $PHP -n -l \"\$f\" >/dev/null 2>/tmp/lint.err || { cat /tmp/lint.err; fail=1; }; done; for f in hooks/*.sh scripts/*.sh; do bash -n \"\$f\" || fail=1; done; [ \$fail = 0 ] && echo \"lint OK\"; exit \$fail"
+fi
+if [ "$WHAT" = install ] || [ "$WHAT" = all ]; then
+  S "cd $DIR && mkdir -p ../qa && chmod 0755 user/*.html admin/*.html hooks/*.sh scripts/*.sh && tar --owner=0 --group=0 -czf ../qa/sslplugin.tar.gz . && cd .. && \
+     URL=\$(sudo /usr/local/directadmin/directadmin api-url --user=admin | tail -n 1) && \
+     curl -sk -u \"\$(echo \"\$URL\" | sed -E 's#^https?://([^@]*)@.*#\1#')\" -F file=@qa/sslplugin.tar.gz https://127.0.0.1:2222/api/plugin-manager/plugins/install-file; echo; \
+     sudo grep -E '^(version|installed|active)=' /usr/local/directadmin/plugins/sslplugin/plugin.conf"
+fi

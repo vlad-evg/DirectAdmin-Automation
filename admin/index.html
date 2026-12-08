@@ -1,0 +1,37 @@
+#!/usr/local/bin/php -nq
+<?php
+
+declare(strict_types=1);
+
+/**
+ * DirectAdmin administrator side (Extra Features → SSL Certificates). Runs as root (plugin.conf admin_run_as),
+ * because it reads the overview the scheduler keeps and writes the server-wide settings.
+ */
+
+require dirname(__DIR__) . '/core/src/Autoload.php';
+
+use SslPlugin\DirectAdmin\AdminApp;
+use SslPlugin\DirectAdmin\Plugin;
+use SslPlugin\View\View;
+use SslPlugin\Web\FormGuard;
+
+Plugin::boot();
+$core  = dirname(__DIR__) . '/core';
+$guard = new FormGuard((string)getenv('SESSION_KEY'), (string)getenv('USERNAME'));
+$view  = new View($core . '/templates', ['self' => 'index.html', 'guard' => $guard]);
+
+try {
+    if ((string)getenv('USERNAME') === '' || (string)getenv('SESSION_KEY') === '') {
+        throw new RuntimeException('No DirectAdmin session.');
+    }
+    [$method, $query, $post] = Plugin::request();
+    $content = (new AdminApp($guard, $view))->handle($method, $query, $post);
+} catch (Throwable $e) {
+    error_log('sslplugin admin: ' . get_class($e) . ': ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
+    $content = $view->render('cpanel/problem', ['title' => 'Something went wrong', 'text' => 'The page could not be shown.', 'code' => 'ADMIN']);
+}
+?>
+<style><?= (string)@file_get_contents($core . '/assets/sslplugin.css') ?>
+.sp{max-width:1200px;margin:0 auto;padding:8px 4px;text-align:left}
+</style>
+<div class="sp"><?= $content ?></div>

@@ -1,0 +1,82 @@
+<?php
+
+declare(strict_types=1);
+
+ini_set('serialize_precision', '-1');
+
+/**
+ * The background run for ONE DirectAdmin user, started by bin/scheduler.php as that user (never as root).
+ * It follows the user's orders (validation, issue, install, renewal, replacement) exactly as the pages do,
+ * through DirectAdmin's API with the login key the scheduler passed in SSLPLUGIN_DA_API.
+ *
+ *   job.php job:run [--sites]   prints the report the scheduler keeps for the administrator's page
+ *   job.php version
+ */
+
+use SslPlugin\Alert\Alerts;
+use SslPlugin\Alert\SendmailMailer;
+use SslPlugin\Config;
+use SslPlugin\DirectAdmin\Api;
+use SslPlugin\DirectAdmin\Panel;
+use SslPlugin\DirectAdmin\Plugin;
+use SslPlugin\Gateway\Client;
+use SslPlugin\Gateway\CurlTransport;
+use SslPlugin\Order\Enroller;
+use SslPlugin\Order\Installer;
+use SslPlugin\Order\Prover;
+use SslPlugin\Order\Reissuer;
+use SslPlugin\Store\AccountStore;
+use SslPlugin\Store\ServerId;
+use SslPlugin\Version;
+use SslPlugin\Worker\AccountJob;
+
+if (PHP_SAPI !== 'cli') {
+    exit(1);
+}
+require dirname(__DIR__) . '/core/src/Autoload.php';
+Plugin::boot();
+
+$command = $argv[1] ?? 'help';
+if ($command === 'version') {
+    echo Plugin::version(), ' (core ', Version::current(), ', PHP ', PHP_VERSION, ")\n";
+    exit(0);
+}
+if ($command !== 'job:run') {
+    fwrite(STDERR, "Commands: version, job:run [--sites]\n");
+    exit(2);
+}
+if (posix_geteuid() === 0) {
+    fwrite(STDERR, "The job never runs as root.\n");
+    exit(2);
+}
+
+try {
+    $user   = posix_getpwuid(posix_geteuid());
+    $home   = (string)($user['dir'] ?? '');
+    $api    = Api::fromUrl((string)getenv('SSLPLUGIN_DA_API'));
+    if ($api->user !== (string)($user['name'] ?? '')) {
+        throw new RuntimeException('The login key belongs to another user.');
+    }
+    $config = Config::load(Plugin::CONFIG);
+    $client = new Client(new CurlTransport(), $config->environment());
+    $files  = new AccountStore($home, ServerId::current());
+    $panel  = new Panel($api, $home, $files->directory());
+    $keys   = $panel->keys();
+    $domains = $panel->domains();
+    $job    = new AccountJob(
+        $files,
+        $client,
+        new Enroller($client, $files, $keys),
+        new Prover($client, $files, $domains, $panel->proofFiles(), $panel->proofZones()),
+        new Installer($client, $files, $keys, $domains, $panel->sites()),
+        $keys,
+        new Reissuer($client, $files, $keys),
+        new Alerts($files, new SendmailMailer($config->brandName()), static fn (): string => $domains->contactEmail(), $config),
+        $domains,
+    );
+    echo json_encode($job->run(in_array('--sites', $argv, true)), JSON_UNESCAPED_SLASHES), "\n";
+    exit(0);
+} catch (Throwable $e) {
+    fwrite(STDERR, get_class($e) . ': ' . $e->getMessage() . "\n");
+    exit(1);
+}
