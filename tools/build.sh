@@ -8,7 +8,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 . ./core.lock
 OUT=dist/build
-rm -rf dist && mkdir -p "$OUT/core"
+rm -rf "$OUT" && mkdir -p "$OUT/core"
 
 cp plugin.conf "$OUT/"
 cp -r user admin bin hooks scripts "$OUT/"
