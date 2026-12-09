@@ -1,3 +1,12 @@
+0.4.1 (2026-12-09)
+Development version: not for production servers, not public.
+
+- Fix: alert e-mails were sent from the customer's own name at the server's host name (for example
+  user@server), which is often not a real address, so other mail servers could refuse them. They now come
+  from the e-mail address of the reseller or administrator who created the account.
+- Checked on the dev server with sandbox orders, no change needed: replacing a certificate by hand, the
+  automatic replacement before a certificate ends, and renewing with a new token for the same domain.
+
 0.4.0 (2026-12-09)
 Development version: not for production servers, not public.
 
