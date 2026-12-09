@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SslPlugin\DirectAdmin;
 
+use SslPlugin\Branding\Logo;
 use SslPlugin\View\View;
 use SslPlugin\Web\FormGuard;
 use SslPlugin\Whm\Overview;
@@ -68,7 +69,8 @@ final class AdminApp
     /** @param array<string,mixed> $post */
     private function settings(string $method, array $post): string
     {
-        $state = ['values' => Settings::current(Plugin::CONFIG), 'errors' => [], 'flash' => null, 'version' => Plugin::version()];
+        $saved = Settings::current(Plugin::CONFIG);
+        $state = ['values' => $saved, 'errors' => [], 'flash' => null, 'version' => Plugin::version(), 'logoUri' => Logo::dataUri(Plugin::DATA, $saved['logo'])];
         if ($method !== 'POST') {
             return $this->view->render('directadmin/settings', $state);
         }
@@ -77,16 +79,35 @@ final class AdminApp
 
             return $this->view->render('directadmin/settings', $state);
         }
-        $checked         = Settings::fromForm($post);
+        $checked = Settings::fromForm($post);
+        // the logo: kept, taken away, or replaced by the picture the page sent as text (DirectAdmin passes no
+        // uploaded files to plugin pages), checked and redrawn like any upload
+        $checked['values']['logo'] = isset($post['logo_remove']) ? '' : $saved['logo'];
+        $picture = null;
+        $sent    = is_string($post['logo_data'] ?? null) ? trim($post['logo_data']) : '';
+        if ($sent !== '') {
+            $bytes = preg_match('#^data:image/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$#', $sent, $m) === 1 ? base64_decode($m[2], true) : false;
+            try {
+                $picture = Logo::prepare(is_string($bytes) ? $bytes : '');
+            } catch (\InvalidArgumentException $e) {
+                $checked['errors']['logo'] = $bytes === false ? 'The picture did not arrive. Please choose it again.' : $e->getMessage();
+            }
+        }
+        $name = '';
         $state['values'] = $checked['values'];
         $state['errors'] = $checked['errors'];
         if ($checked['errors'] !== []) {
             $state['flash'] = ['tone' => 'danger', 'title' => 'Please check the marked fields', 'text' => 'Nothing was saved.'];
-        } elseif (!Settings::save($checked['values'], Plugin::CONFIG)) {
+        } elseif ($picture !== null && ($name = Logo::store($picture['bytes'], $picture['extension'], Plugin::DATA)) === '') {
+            $state['flash'] = ['tone' => 'danger', 'title' => 'The settings could not be saved', 'text' => 'The logo could not be written.'];
+        } elseif (!Settings::save(['logo' => $picture !== null ? $name : $checked['values']['logo']] + $checked['values'], Plugin::CONFIG)) {
             $state['flash'] = ['tone' => 'danger', 'title' => 'The settings could not be saved', 'text' => 'The settings file could not be written.'];
         } else {
             // the user pages run as each user and read it: readable, written by root only
             @chmod(Plugin::CONFIG, 0644);
+            $state['values']['logo'] = $picture !== null ? $name : $checked['values']['logo'];
+            Logo::clean(Plugin::DATA, $state['values']['logo']);
+            $state['logoUri'] = Logo::dataUri(Plugin::DATA, $state['values']['logo']);
             Plugin::log('settings saved (test mode ' . ($checked['values']['environment'] === 'sandbox' ? 'on' : 'off') . ')');
             $state['flash'] = ['tone' => 'success', 'title' => 'Settings saved', 'text' => 'They apply to every user from the next page view.'];
         }

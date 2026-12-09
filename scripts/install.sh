@@ -14,13 +14,13 @@ find "$DIR" -type f -exec chmod 0644 {} \;
 chmod 0755 user/*.html user/*.raw reseller/*.html admin/*.html hooks/*.sh scripts/*.sh
 
 # data/ is root's alone (the chown above gave it to diradmin): config.json is read by the user pages (0644),
-# everything else (index.json, job.log, the scheduler's lock) only by root (0600). data/resellers/<reseller>.json
+# so is the logo (logo-*, 0644); everything else (index.json, job.log, the scheduler's lock) only by root (0600). data/resellers/<reseller>.json
 # belong to their reseller (the reseller page runs as the reseller): owner kept, the scheduler sets it.
 mkdir -p data/resellers
 chown -R root:root data
 chmod 0755 data
 chmod 0711 data/resellers
-find data -type f ! -name config.json -exec chmod 0600 {} \;
+find data -type f ! -name config.json ! -name 'logo-*' -exec chmod 0600 {} \;
 for f in data/resellers/*.json; do
   [ -f "$f" ] || continue
   r=$(basename "$f" .json)
