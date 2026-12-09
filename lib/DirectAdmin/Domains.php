@@ -101,7 +101,8 @@ final class Domains implements \SslPlugin\Panel\Domains
     }
 
     /**
-     * The website a certificate name belongs to: the website itself, its www name or its wildcard. Null otherwise.
+     * The website a certificate name belongs to: the website itself, its www name or its wildcard, or for the
+     * mail name of a domain (mail.<domain>) that domain. Null otherwise.
      *
      * @return array{name:string,type:string,root:string,parent:string}|null
      */
@@ -121,6 +122,13 @@ final class Domains implements \SslPlugin\Panel\Domains
                 }
             }
         }
+        if (in_array($name, $this->extraNames(), true)) {
+            foreach ($this->all() as $domain) {
+                if ($domain['name'] === substr($name, 5)) {
+                    return $domain;
+                }
+            }
+        }
 
         return null;
     }
@@ -132,7 +140,29 @@ final class Domains implements \SslPlugin\Panel\Domains
      */
     public function provenByDnsOnly(string $name): bool
     {
-        return ($this->owner($name)['type'] ?? '') === self::REDIRECT;
+        return ($this->owner($name)['type'] ?? '') === self::REDIRECT || in_array(self::plain($name), $this->extraNames(), true);
+    }
+
+    /**
+     * Names that are no website of their own but can be added to a multi-name order of a domain: mail.<domain> of
+     * every main and addon domain (unless the user made a subdomain of that name). DirectAdmin's mail server picks
+     * its certificate by name (mail_sni, /etc/virtual/snidomains lists every name of the domain's certificate), so
+     * mail clients get the domain's certificate once it covers mail.<domain>. No website answers there, so such a
+     * name is always proven with a DNS record.
+     *
+     * @return string[]
+     */
+    public function extraNames(): array
+    {
+        $websites = $this->names();
+        $out      = [];
+        foreach ($this->all() as $domain) {
+            if (in_array($domain['type'], [self::MAIN, self::ADDON], true) && !in_array('mail.' . $domain['name'], $websites, true)) {
+                $out[] = 'mail.' . $domain['name'];
+            }
+        }
+
+        return $out;
     }
 
     /** The domain whose TLS settings hold the slot of this website ('' when it is not one of the user's). */

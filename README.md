@@ -36,6 +36,11 @@ domain it belongs to (`lib/DirectAdmin/Domains.php`):
 
 Subdomains of pointers (shop.pointer.tld) are not offered.
 
+Mail: `mail.<domain>` of main and addon domains is offered as an extra name on multi-name orders (`Domains::extraNames`),
+always proven by DNS (no website answers there). Nothing extra is installed for it: DirectAdmin's mail server picks
+its certificate by name (`mail_sni=1`, `/etc/virtual/snidomains` lists every name of the domain's certificate).
+ftp/pop/smtp names are not offered.
+
 ## How certificates reach the website
 
 The certificate goes in through DirectAdmin's own TLS API (`PUT /api/domain-tls/domains/{domain}/certs/{slot}/files`,
