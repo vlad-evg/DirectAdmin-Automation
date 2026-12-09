@@ -1,3 +1,22 @@
+0.3.0 (2026-12-09)
+Development version: not for production servers, not public.
+
+- Subdomains and domain pointers: each one is a website of its own and gets its own certificate. The
+  validation file goes into the subdomain's own folder; alias pointers use their domain's folder. Pointers
+  that redirect to their domain are proven with a DNS record, because they redirect the validation file too.
+- Fix: taking a website off DirectAdmin's Let's Encrypt skip list was refused by DirectAdmin, so in 0.2.0 a
+  website never went back to DirectAdmin's own certificates and a failed install was not undone.
+- When no certificate of the plugin needs a website any more (the order ended, or a renewal covers other
+  websites), the website goes back to DirectAdmin's own certificates. Only where the plugin's certificate is
+  still the one installed; a certificate installed by someone else is left alone.
+- When DirectAdmin replaces the plugin's certificate on a website while the order is live, the plugin puts its
+  own back within a few minutes instead of at the daily check.
+- New DirectAdmin events start a run for the user: subdomain or domain pointer removed, user restored from a
+  backup, suspended user activated again.
+
+Known limits: subdomains of domain pointers are not offered. Mail, ftp, pop and smtp addresses keep
+DirectAdmin's own certificate. Certificates cannot be downloaded from the page yet.
+
 0.2.0 (2026-12-08)
 Development version: not for production servers, not public.
 
