@@ -1,3 +1,16 @@
+0.9.0 (2026-12-09)
+Development version: not for production servers, not public.
+
+- Shared core 0.23.1 (the same as the cPanel plugin):
+  - Activity: customers see what was done for their certificates, newest first, with a code for support when
+    something went wrong (button on the list and on each certificate).
+  - "Needs your attention" at the top of the list when a certificate waits for the customer.
+  - Multi-domain orders: "Also protect the www. address" (multi-domain products do not add it by themselves).
+  - A DNS record the certificate authority does not confirm in time is changed to an approval e-mail. The waiting
+    times are on the administrator's Settings page (Validation: 8 hours, 65 minutes for wildcards; 0 = never).
+- A certificate DirectAdmin refuses because it does not chain to a trusted root now says so plainly. This happens
+  only with test certificates of the test environment (Sectigo's test root): DirectAdmin cannot install them.
+
 0.8.0 (2026-12-09)
 Development version: not for production servers, not public.
 
