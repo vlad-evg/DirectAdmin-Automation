@@ -1,3 +1,14 @@
+0.9.1 (2026-12-09)
+Development version: not for production servers, not public.
+
+- OpenLiteSpeed: the check before an order said "A test file placed on ... could not be seen from outside" on
+  every order. LiteSpeed refuses a partial read of a file changed within the last second, and the check reads
+  its test file right after writing it; it now reads it again in full in that case (shared core).
+- Tested on DirectAdmin 1.716 with Apache, nginx + Apache, nginx and OpenLiteSpeed: certificates are issued,
+  installed and served the same way on all four, validation files reach domains, www names, domain pointers and
+  the server's host name.
+- Alert e-mails no longer say "cPanel" where they mean the panel the plugin runs in (shared core).
+
 0.9.0 (2026-12-09)
 Development version: not for production servers, not public.
 
