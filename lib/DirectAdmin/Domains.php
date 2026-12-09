@@ -27,6 +27,8 @@ final class Domains implements \SslPlugin\Panel\Domains
     public const SUB      = 'sub_domain';
     public const ALIAS    = 'alias';
     public const REDIRECT = 'redirect';
+    /** the server's host name, for the administrator account chosen on the administrator's page (Hostname) */
+    public const HOSTNAME = Hostname::TYPE;
 
     /** Types that have a DNS zone of their own in DirectAdmin. */
     private const ZONES = [self::MAIN, self::ADDON, self::ALIAS, self::REDIRECT];
@@ -81,6 +83,12 @@ final class Domains implements \SslPlugin\Panel\Domains
                     'parent' => $domain,
                 ];
             }
+        }
+        // the server's own certificate: only for the account that orders it, and only while no user has a website
+        // of that name (then that website is the one the name belongs to)
+        $hostname = Hostname::forUser($this->api->user);
+        if ($hostname !== '' && !isset($rows[$hostname])) {
+            $rows[$hostname] = ['name' => $hostname, 'type' => self::HOSTNAME, 'root' => Hostname::ROOT, 'parent' => $hostname];
         }
         $rows = array_values($rows);
         usort($rows, static fn (array $a, array $b): int => [$a['type'] !== self::MAIN, $a['name']] <=> [$b['type'] !== self::MAIN, $b['name']]);

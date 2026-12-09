@@ -22,6 +22,7 @@ declare(strict_types=1);
  */
 
 use SslPlugin\DirectAdmin\Api;
+use SslPlugin\DirectAdmin\Hostname;
 use SslPlugin\DirectAdmin\Plugin;
 use SslPlugin\Worker\Index;
 
@@ -76,6 +77,9 @@ if ($lock === false || !flock($lock, $only !== '' || $gone !== '' ? LOCK_EX : LO
 if (!$now) {
     sleep(random_int(0, 90));
 }
+
+// the server certificate's setting and validation folder (Hostname): host name changed, account removed, folder reset
+Hostname::refresh();
 
 $runAs = is_executable('/usr/sbin/runuser') ? '/usr/sbin/runuser' : (is_executable('/sbin/runuser') ? '/sbin/runuser' : '');
 if ($runAs === '') {

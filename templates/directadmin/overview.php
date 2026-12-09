@@ -59,6 +59,39 @@ $ago = static function (int $time): string {
 <?= $this->part('notice', ['tone' => 'warning', 'title' => 'The background job has not finished a run for over an hour', 'text' => 'Last run: ' . gmdate('j M Y, H:i', $writtenAt) . ' UTC. Check /etc/cron.d/sslplugin and the Log page.']) ?>
 <?php endif; ?>
 
+<?php if (!($reseller ?? false) && isset($hostname) && $hostname['name'] !== ''): ?>
+<?php $now = $hostname['installed']; ?>
+<div class="sp-card"><div class="sp-card__body">
+    <h2 class="sp-subtitle">Server certificate</h2>
+    <p class="sp-lead">The certificate of <strong><?= $e($hostname['name']) ?></strong>, used by the DirectAdmin panel (port 2222) and by the mail and FTP servers.
+<?php if ($now !== null): ?>
+        Now: <?= $e($now['issuer']) ?>, for <?= $e(implode(', ', $now['names'] !== [] ? $now['names'] : [$now['subject']])) ?>, ends <?= $e(gmdate('j M Y', $now['not_after'])) ?>.
+<?php endif; ?>
+    </p>
+<?php if ($hostname['user'] === ''): ?>
+    <p class="sp-help">Buy a token for <?= $e($hostname['name']) ?> and order the certificate from your own account: the host name then shows up among your websites at user level, and the plugin proves, installs and renews it like any website. When it installs the certificate, DirectAdmin's own automatic certificate for the host name is switched off.</p>
+<?php else: ?>
+    <p class="sp-help">Ordered from the account <strong><?= $e($hostname['user']) ?></strong>: at that account's user level, open SSL Certificates, add the token and pick <?= $e($hostname['name']) ?>.</p>
+<?php endif; ?>
+    <div class="sp-row">
+<?php if ($hostname['user'] !== $hostname['me'] && $hostname['me'] !== ''): ?>
+        <form method="post" action="<?= $e($self) ?>">
+            <input type="hidden" name="<?= $e($guard::FIELD) ?>" value="<?= $e($guard->token('hostname')) ?>">
+            <input type="hidden" name="do" value="hostname_on">
+            <button class="sp-btn<?= $hostname['user'] === '' ? ' sp-btn--primary' : '' ?>" type="submit">Order it from my account (<?= $e($hostname['me']) ?>)</button>
+        </form>
+<?php endif; ?>
+<?php if ($hostname['user'] !== ''): ?>
+        <form method="post" action="<?= $e($self) ?>">
+            <input type="hidden" name="<?= $e($guard::FIELD) ?>" value="<?= $e($guard->token('hostname')) ?>">
+            <input type="hidden" name="do" value="hostname_off">
+            <button class="sp-btn" type="submit">Stop ordering it from an account</button>
+        </form>
+<?php endif; ?>
+    </div>
+</div></div>
+<?php endif; ?>
+
 <div class="sp-stats">
     <div class="sp-stat"><span class="sp-stat__n"><?= (int)$counts['certificates'] ?></span><span class="sp-stat__l">Certificates of <?= (int)$counts['accounts'] ?> <?= $counts['accounts'] === 1 ? 'customer' : 'customers' ?></span></div>
     <div class="sp-stat"><span class="sp-stat__n"><?= (int)$counts['active'] ?></span><span class="sp-stat__l">Active</span></div>

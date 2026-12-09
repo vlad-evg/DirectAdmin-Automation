@@ -25,7 +25,7 @@ try {
         throw new RuntimeException('No DirectAdmin session.');
     }
     [$method, $query, $post] = Plugin::request();
-    $content = (new AdminApp($guard, $view))->handle($method, $query, $post);
+    $content = (new AdminApp($guard, $view, (string)getenv('USERNAME')))->handle($method, $query, $post);
 } catch (Throwable $e) {
     error_log('sslplugin admin: ' . get_class($e) . ': ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
     $content = $view->render('cpanel/problem', ['title' => 'Something went wrong', 'text' => 'The page could not be shown.', 'code' => 'ADMIN']);

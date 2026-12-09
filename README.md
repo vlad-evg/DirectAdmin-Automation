@@ -41,6 +41,15 @@ always proven by DNS (no website answers there). Nothing extra is installed for 
 its certificate by name (`mail_sni=1`, `/etc/virtual/snidomains` lists every name of the domain's certificate).
 ftp/pop/smtp names are not offered.
 
+Server certificate (the host name: panel on :2222, mail and FTP servers; `lib/DirectAdmin/Hostname.php`): the
+administrator page's "Order it from my account" writes `data/hostname.json` (`{"user","name"}`, 0644) and gives
+`/var/www/html/.well-known/pki-validation` (the default website answers the host name) to that administrator
+account. That account then sees the host name among its websites at user level (type `server_hostname`) and the
+usual flow runs as that account. Install: `PUT /api/server-tls/files` (`{certificate: leaf+chain, key}`, dry run
+first); DirectAdmin's ACME for the host name is switched off (`/api/server-tls/acme-config`). Hand-back switches
+ACME on and calls `/api/server-tls/obtain` only when an ACME provider was chosen before; otherwise the certificate
+stays. The scheduler keeps the setting in step (host name changed, account removed) and the folder's owner.
+
 ## How certificates reach the website
 
 The certificate goes in through DirectAdmin's own TLS API (`PUT /api/domain-tls/domains/{domain}/certs/{slot}/files`,
@@ -65,7 +74,10 @@ certificate DirectAdmin replaced while the order is live is put back within minu
   only the answer to such a form (`index.raw`). Output is escaped in all templates; `index.raw` pages send a CSP.
 - Hooks take only `username` and `cert_id` from DirectAdmin, checked against `[a-z0-9]` / `[a-z0-9.-]`, and start
   the scheduler detached.
-- `data/` is root's (config.json 0644 for the user pages, everything else 0600). The plugin's code belongs to
+- Server certificate: root only writes `data/hostname.json` and gives one folder
+  (`/var/www/html/.well-known/pki-validation`, no links followed) to the administrator account the administrator
+  chose; the certificate work runs as that account, and the server TLS API answers only administrator accounts.
+- `data/` is root's (config.json, hostname.json and the logo 0644 for the user pages, everything else 0600). The plugin's code belongs to
   diradmin like every DirectAdmin plugin, although root runs parts of it (cron, hooks, admin page): diradmin is
   DirectAdmin's own service account.
 

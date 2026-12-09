@@ -12,13 +12,16 @@ use SslPlugin\Whm\Settings;
 
 /**
  * The administrator's pages (Extra Features → SSL Certificates at admin level, run as root):
- *   ?page=          every user's certificates, from the overview the scheduler keeps; POST do=run starts a run
+ *   ?page=          every user's certificates, from the overview the scheduler keeps; POST do=run starts a run;
+ *                   POST do=hostname_on / hostname_off: the server certificate is ordered from this administrator's
+ *                   account / from nobody (Hostname)
  *   ?page=settings  test mode, branding, links, alert e-mails (the same checks as the cPanel and Plesk plugins)
  *   ?page=log       what the background runs did lately
  */
 final class AdminApp
 {
-    public function __construct(private readonly FormGuard $guard, private readonly View $view)
+    /** @param string $user the administrator who opened the page */
+    public function __construct(private readonly FormGuard $guard, private readonly View $view, private readonly string $user = '')
     {
     }
 
@@ -39,8 +42,11 @@ final class AdminApp
     private function overview(string $method, array $post): string
     {
         $flash = null;
+        $do    = (string)($post['do'] ?? '');
         if ($method === 'POST') {
-            if (($post['do'] ?? '') === 'run' && $this->guard->accepts('run', $method, $post)) {
+            if (in_array($do, ['hostname_on', 'hostname_off'], true) && $this->guard->accepts('hostname', $method, $post)) {
+                $flash = $this->hostname($do === 'hostname_on');
+            } elseif ($do === 'run' && $this->guard->accepts('run', $method, $post)) {
                 $flash = self::startRun()
                     ? ['tone' => 'success', 'title' => 'A run was started', 'text' => 'Every user is checked now. Reload this page in a minute to see the result.']
                     : ['tone' => 'danger', 'title' => 'The run could not be started', 'text' => 'The next scheduled run will do the same within ten minutes.'];
@@ -48,6 +54,8 @@ final class AdminApp
                 $flash = ['tone' => 'warning', 'title' => 'Nothing was changed', 'text' => 'The page was open for too long. Please try again.'];
             }
         }
+        Hostname::refresh();
+        $setting  = Hostname::setting();
         $overview = Overview::load(Plugin::INDEX);
         $rows     = [];
         foreach ($overview->rows as $row) {
@@ -63,7 +71,32 @@ final class AdminApp
             'sandbox'   => Settings::current(Plugin::CONFIG)['environment'] === 'sandbox',
             'version'   => Plugin::version(),
             'pages'     => '/CMD_PLUGINS/' . Plugin::ID . '/index.html',
+            'hostname'  => [
+                'name'      => $setting['name'] ?? Hostname::serverName(),
+                'user'      => $setting['user'] ?? '',
+                'me'        => $this->user,
+                'installed' => Hostname::installed(),
+            ],
         ]);
+    }
+
+    /** @return array{tone:string,title:string,text:string} */
+    private function hostname(bool $on): array
+    {
+        if (!$on) {
+            Hostname::disable();
+            Plugin::log('server certificate: ' . $this->user . ' stopped ordering it from an account');
+
+            return ['tone' => 'success', 'title' => 'The server certificate is no longer ordered from an account', 'text' => 'The certificate in place stays until something else replaces it. An order that is still running ends on its own.'];
+        }
+        try {
+            Hostname::enable($this->user);
+        } catch (\RuntimeException $e) {
+            return ['tone' => 'danger', 'title' => 'Nothing was changed', 'text' => $e->getMessage()];
+        }
+        Plugin::log('server certificate: ordered from the account ' . $this->user . ' from now on');
+
+        return ['tone' => 'success', 'title' => 'Ready', 'text' => 'Switch to your user level, open SSL Certificates, add the token and pick ' . (Hostname::setting()['name'] ?? 'the host name') . '.'];
     }
 
     /** @param array<string,mixed> $post */
