@@ -1,3 +1,15 @@
+0.4.0 (2026-12-09)
+Development version: not for production servers, not public.
+
+- Downloads: the page of an installed certificate has a Download card with the certificate, the intermediate
+  certificates, both together and, behind a warning, the private key and a PFX file protected with a password
+  the customer chooses. The files are read from DirectAdmin, from the certificate the website really uses.
+- A file with the private key is only ever the answer to the page's own form: a plain link, a stale form or
+  another customer's form gives no file, and the page says why.
+
+Known limits: subdomains of domain pointers are not offered. Mail, ftp, pop and smtp addresses keep
+DirectAdmin's own certificate. Resellers see only their own domains.
+
 0.3.0 (2026-12-09)
 Development version: not for production servers, not public.
 
