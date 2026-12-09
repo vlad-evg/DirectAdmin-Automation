@@ -246,6 +246,11 @@ final class Sites implements \SslPlugin\Panel\Sites
         if ($answer['status'] === 404) {
             $reason = 'this domain is not one of yours in DirectAdmin';
         }
+        if ($error === 'untrusted') {
+            // DirectAdmin installs only certificates that chain to a trusted root; a certificate of the test environment
+            // (Sectigo's test root) never does, and DirectAdmin has no way to install it anyway
+            $reason = 'it does not chain to a trusted root (certificates of the test environment do not, so DirectAdmin cannot install them)';
+        }
         throw new ApiException($what . ': ' . strtolower(str_replace('_', ' ', $reason)) . '.');
     }
 
