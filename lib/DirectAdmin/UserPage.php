@@ -9,6 +9,7 @@ use SslPlugin\Gateway\Client;
 use SslPlugin\Gateway\CurlTransport;
 use SslPlugin\Panel\WebLook;
 use SslPlugin\Store\AccountStore;
+use SslPlugin\Support\ActivityLog;
 use SslPlugin\Store\ServerId;
 use SslPlugin\View\View;
 use SslPlugin\Web\App;
@@ -63,7 +64,7 @@ final class UserPage
         $home    = (string)($account['dir'] ?? '');
         $store   = new AccountStore($home, ServerId::current());
         $panel   = new Panel(Api::fromPage(), $home, $store->directory());
-        $this->app = new App($store, new Client(new CurlTransport(), $this->config->environment()), $this->config, $this->guard, $this->view, $panel, WebLook::fetch(...));
+        $this->app = new App($store, new Client(new CurlTransport(), $this->config->environment(), (new ActivityLog($store->directory()))->gateway(...)), $this->config, $this->guard, $this->view, $panel, WebLook::fetch(...));
         $this->app->offersDownloads = true; // the download forms post to index.raw, see pointDownloads()
         $this->panel = $panel;
 

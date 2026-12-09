@@ -16,6 +16,7 @@ ini_set('serialize_precision', '-1');
 use SslPlugin\Alert\Alerts;
 use SslPlugin\Alert\SendmailMailer;
 use SslPlugin\Config;
+use SslPlugin\Support\ActivityLog;
 use SslPlugin\DirectAdmin\Api;
 use SslPlugin\DirectAdmin\Panel;
 use SslPlugin\DirectAdmin\Plugin;
@@ -59,8 +60,9 @@ try {
         throw new RuntimeException('The login key belongs to another user.');
     }
     $config = Config::load(Plugin::CONFIG);
-    $client = new Client(new CurlTransport(), $config->environment());
     $files  = new AccountStore($home, ServerId::current());
+    // every Gateway call goes into the account's activity list (?page=activity), like on the pages
+    $client = new Client(new CurlTransport(), $config->environment(), (new ActivityLog($files->directory()))->gateway(...));
     $panel  = new Panel($api, $home, $files->directory());
     $keys   = $panel->keys();
     $domains = $panel->domains();
@@ -68,7 +70,7 @@ try {
         $files,
         $client,
         new Enroller($client, $files, $keys),
-        new Prover($client, $files, $domains, $panel->proofFiles(), $panel->proofZones()),
+        new Prover($client, $files, $domains, $panel->proofFiles(), $panel->proofZones(), null, $config),
         new Installer($client, $files, $keys, $domains, $panel->sites()),
         $keys,
         new Reissuer($client, $files, $keys),

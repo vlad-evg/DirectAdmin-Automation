@@ -8,8 +8,9 @@ Your hosting panel installs the SSL certificate you bought (https) and keeps it 
 1. In DirectAdmin open **Extra Features → SSL Certificates** and click **+ Add certificate**.
 2. Paste your token and click **Check token**, then **Continue**.
 3. **Choose what to protect:**
-   - **Domain:** one of your domains, subdomains or domain pointers. The `www.` address is included
-     automatically.
+   - **Domain:** one of your domains, subdomains or domain pointers. On a single-domain certificate the `www.`
+     address is included automatically; on a multi-domain certificate keep **Also protect the www. address**
+     ticked to cover it.
    - **Other names** (multi-domain certificates only): tick the other websites it should protect. You can also
      tick `mail.<your domain>`, so mail programs see a valid certificate.
    - **Contact:** who the certificate authority writes to, if it needs to.
