@@ -1,3 +1,11 @@
+0.5.0 (2026-12-09)
+Development version: not for production servers, not public.
+
+- Reseller page (Extra Features > SSL Certificates at reseller level): the certificates of the reseller's own
+  account and of the accounts it created, with status, expiry and what needs attention. Read only; customers
+  manage their certificates on their own page. A reseller sees no other reseller's customers.
+- The administrator page no longer names Plesk in the note about a missing scheduled task.
+
 0.4.2 (2026-12-09)
 Development version: not for production servers, not public.
 
