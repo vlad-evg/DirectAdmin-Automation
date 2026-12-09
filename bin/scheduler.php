@@ -68,6 +68,7 @@ if ($delay > 0) {
 
 @mkdir(Plugin::DATA, 0755, true);
 $lock = fopen(Plugin::DATA . '/scheduler.lock', 'c');
+@chmod(Plugin::DATA . '/scheduler.lock', 0600);
 // a run for one user waits for its turn, so an event DirectAdmin reported is not lost behind a long run
 if ($lock === false || !flock($lock, $only !== '' || $gone !== '' ? LOCK_EX : LOCK_EX | LOCK_NB)) {
     exit(0);

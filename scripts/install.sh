@@ -13,10 +13,12 @@ find "$DIR" -type d -exec chmod 0755 {} \;
 find "$DIR" -type f -exec chmod 0644 {} \;
 chmod 0755 user/*.html user/*.raw admin/*.html hooks/*.sh scripts/*.sh
 
-# data/: config.json is read by the user pages (0644); index.json and job.log are root's (0600)
+# data/ is root's alone (the chown above gave it to diradmin): config.json is read by the user pages (0644),
+# everything else (index.json, job.log, the scheduler's lock) only by root (0600)
 mkdir -p data
-chown root:root data
+chown -R root:root data
 chmod 0755 data
+find data -type f ! -name config.json -exec chmod 0600 {} \;
 [ -f data/config.json ] || printf '{"environment":"production"}\n' > data/config.json
 chown root:root data/config.json
 chmod 0644 data/config.json

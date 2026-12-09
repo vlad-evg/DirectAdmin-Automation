@@ -47,6 +47,21 @@ plugin's certificate is still the one there (`Handover.php`). When anything save
 `hooks/domain_tls_cert_save_post.sh` makes the next run compare it with the plugin's at once (otherwise daily), so a
 certificate DirectAdmin replaced while the order is live is put back within minutes.
 
+## Security model (reviewed 2026-12-09, DA-17)
+
+- Certificate work runs as the user only: the user pages (refuse root), and `bin/job.php` started by root with
+  `runuser`. Keys and the store live in `~/.sslplugin` (0700 / 0600). Root does no certificate work and opens nothing
+  in a home folder; it reads only DirectAdmin's own files (`user.conf`) and `data/`.
+- The job's DirectAdmin login key comes from `directadmin api-url --user=X` (DirectAdmin reuses these keys, 3 days
+  valid) and is passed in the job's environment only, never written. API calls go to 127.0.0.1 only.
+- Every form (user and admin) carries a FormGuard token tied to the DirectAdmin session; a file with a private key is
+  only the answer to such a form (`index.raw`). Output is escaped in all templates; `index.raw` pages send a CSP.
+- Hooks take only `username` and `cert_id` from DirectAdmin, checked against `[a-z0-9]` / `[a-z0-9.-]`, and start
+  the scheduler detached.
+- `data/` is root's (config.json 0644 for the user pages, everything else 0600). The plugin's code belongs to
+  diradmin like every DirectAdmin plugin, although root runs parts of it (cron, hooks, admin page): diradmin is
+  DirectAdmin's own service account.
+
 ## Working on it
 
     bash tools/qa.sh          # core tests, build, lint with the server's PHP, install (or update in place)
