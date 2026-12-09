@@ -1,3 +1,12 @@
+0.4.2 (2026-12-09)
+Development version: not for production servers, not public.
+
+- Security review of the DirectAdmin part (pages, the file download, hooks, the server's background runs, the
+  administrator page): forms, escaping, key handling and the root/user split checked, described in the README.
+- Fix: after an install or update, the activity log and the scheduler's lock file in the plugin's data folder
+  belonged to DirectAdmin's service account instead of root. The whole data folder is root's again, and
+  everything in it except the settings is readable by root only.
+
 0.4.1 (2026-12-09)
 Development version: not for production servers, not public.
 
