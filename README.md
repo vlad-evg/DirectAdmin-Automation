@@ -7,6 +7,9 @@ Plan and tracker: see the "Unified DirectAdmin plugin" plan document and tracker
 
 - `plugin.conf`, `user/`, `admin/`, `hooks/`, `scripts/` - the DirectAdmin plugin itself.
   `user/index.html` runs as the logged-in user, `admin/index.html` as root (`admin_run_as=root`).
+  `user/index.raw` sends certificate files (the Download card posts there): DirectAdmin puts no frame around a
+  `.raw` file and takes the HTTP headers from its output. Both user files share `lib/DirectAdmin/UserPage.php`.
+  Evolution shows plugin pages in a same-origin iframe of `/CMD_PLUGINS/sslplugin/...`, so relative links work.
   Pages read their request from the environment (`QUERY_STRING`, `POST`) and **never read standard input**
   (DirectAdmin keeps it open: a read waits forever).
 - `lib/DirectAdmin/` - the DirectAdmin adapter (domains, installed certificates, keys, DNS proof, admin pages).

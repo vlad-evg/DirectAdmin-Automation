@@ -11,50 +11,17 @@ declare(strict_types=1);
 
 require dirname(__DIR__) . '/core/src/Autoload.php';
 
-use SslPlugin\Config;
-use SslPlugin\DirectAdmin\Api;
-use SslPlugin\DirectAdmin\Panel;
-use SslPlugin\DirectAdmin\Plugin;
-use SslPlugin\Gateway\Client;
-use SslPlugin\Gateway\CurlTransport;
-use SslPlugin\Store\AccountStore;
-use SslPlugin\Store\ServerId;
+use SslPlugin\DirectAdmin\UserPage;
 use SslPlugin\View\View;
-use SslPlugin\Web\App;
-use SslPlugin\Web\FormGuard;
 
-Plugin::boot();
-$core   = dirname(__DIR__) . '/core';
-$config = Config::load(Plugin::CONFIG);
-// forms are tied to this login session: DirectAdmin's session key is known only to this session
-$guard  = new FormGuard((string)getenv('SESSION_KEY'), (string)getenv('USERNAME'));
-$view   = new View($core . '/templates', ['self' => 'index.html', 'guard' => $guard]);
+$page   = new UserPage();
+$config = $page->config;
+$core   = $page->core;
+$view   = $page->view;
 
 try {
-    if (posix_geteuid() === 0) {
-        throw new RuntimeException('The user page never runs as root.');
-    }
-    [$method, $query, $post] = Plugin::request();
-    $account = posix_getpwuid(posix_geteuid());
-    $store   = new AccountStore((string)($account['dir'] ?? ''), ServerId::current());
-    $panel   = new Panel(Api::fromPage(), (string)($account['dir'] ?? ''), $store->directory());
-    // A redirecting domain pointer cannot show a validation file (every address of it redirects), so when it is
-    // the certificate's domain and the customer left the method to the plugin, it is proven with a DNS record.
-    // (The core does the same by itself for extra names through Domains::provenByDnsOnly.)
-    if ($method === 'POST' && ($query['page'] ?? '') === 'configure' && in_array((string)($post['proof'] ?? 'auto'), ['', 'auto'], true)
-        && is_string($post['domain'] ?? null) && $panel->domains()->provenByDnsOnly($post['domain'])) {
-        $post['proof'] = 'dns';
-    }
-    $app     = new App(
-        $store,
-        new Client(new CurlTransport(), $config->environment()),
-        $config,
-        $guard,
-        $view,
-        $panel,
-        \SslPlugin\Panel\WebLook::fetch(...),
-    );
-    $content = $app->handle($method, $query, $post);
+    // the Download card's forms go to index.raw, which can answer with a file
+    $content = UserPage::pointDownloads($page->app()->handle($page->method, $page->query, $page->post()));
 } catch (Throwable $e) {
     // never a blank page or a PHP error for the user; the detail goes to DirectAdmin's error log
     error_log('sslplugin: ' . get_class($e) . ': ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());

@@ -1,0 +1,38 @@
+#!/usr/local/bin/php -nq
+<?php
+
+declare(strict_types=1);
+
+/**
+ * DirectAdmin user side: sends a file of an installed certificate (the Download card of a certificate's page posts
+ * here). DirectAdmin puts no frame around a .raw file and takes the HTTP headers from what it prints, so this is
+ * the one page that can answer with a file. A file is only ever the answer to the page's own form (the core checks
+ * it); anything else, or a file that cannot be made, gets the certificate's page with the reason.
+ */
+
+require dirname(__DIR__) . '/core/src/Autoload.php';
+
+use SslPlugin\DirectAdmin\UserPage;
+
+$page = new UserPage();
+$head = static function (string $type, int $length, array $more = []): void {
+    // never kept by the browser or anything in between: a file may hold the private key
+    echo "HTTP/1.1 200 OK\r\nContent-Type: " . $type . "\r\nContent-Length: " . $length
+        . "\r\nCache-Control: no-store, private\r\nPragma: no-cache\r\nX-Content-Type-Options: nosniff\r\n"
+        . implode('', array_map(static fn (string $h): string => $h . "\r\n", $more)) . "\r\n";
+};
+
+try {
+    $file = $page->app()->download($page->method, $page->query, $page->post);
+    if ($file !== null) {
+        $head($file['type'], strlen($file['body']), ['Content-Disposition: attachment; filename="' . $file['name'] . '"']);
+        echo $file['body'];
+        exit(0);
+    }
+    $html = $page->document($page->app()->handle($page->method, $page->query, $page->post));
+} catch (Throwable $e) {
+    error_log('sslplugin: ' . get_class($e) . ': ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
+    $html = $page->document($page->view->render('cpanel/problem', ['title' => 'Something went wrong', 'text' => 'The file could not be made.', 'code' => 'PAGE']));
+}
+$head('text/html; charset=utf-8', strlen($html), ["Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src https: data:; form-action 'self'; frame-ancestors 'self'"]);
+echo $html;

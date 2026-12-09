@@ -11,7 +11,7 @@ fi
 chown -R diradmin:diradmin "$DIR"
 find "$DIR" -type d -exec chmod 0755 {} \;
 find "$DIR" -type f -exec chmod 0644 {} \;
-chmod 0755 user/*.html admin/*.html hooks/*.sh scripts/*.sh
+chmod 0755 user/*.html user/*.raw admin/*.html hooks/*.sh scripts/*.sh
 
 # data/: config.json is read by the user pages (0644); index.json and job.log are root's (0600)
 mkdir -p data
