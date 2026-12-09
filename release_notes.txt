@@ -1,3 +1,13 @@
+0.6.0 (2026-12-09)
+Development version: not for production servers, not public.
+
+- Mail: on a multi-name order the set-up page also offers mail.<domain> for every domain of the account. Once
+  the certificate covers it, DirectAdmin's mail server (IMAP, POP3, SMTP) uses it for mail.<domain> by itself.
+  No website answers at mail.<domain>, so it is always proven with a DNS record: placed automatically when the
+  domain's DNS is on this server, shown to add by hand otherwise.
+
+Known limits: ftp, pop and smtp names are not offered. Subdomains of domain pointers are not offered.
+
 0.5.0 (2026-12-09)
 Development version: not for production servers, not public.
 
