@@ -15,6 +15,8 @@ Plan and tracker: see the "Unified DirectAdmin plugin" plan document and tracker
 - `lib/DirectAdmin/` - the DirectAdmin adapter (domains, installed certificates, keys, DNS proof, admin pages).
 - `bin/scheduler.php` (root, `/etc/cron.d/sslplugin`, every ten minutes) runs `bin/job.php` as each user that
   has `~/.sslplugin`, with a login key from `directadmin api-url`; it keeps `data/index.json` for the admin page.
+  It also hands the job the e-mail address of the user's creator (reseller or admin, `creator=` in user.conf):
+  alert mails are sent from that address (user@hostname is often no mailbox; the hostname may be short).
 - `core/` - the **shared core**, the same code the cPanel and Plesk plugins run. It is NOT in this repository:
   `tools/build.sh` copies it from the cPanel plugin's repository at the commit named in `core.lock` and puts
   `lib/DirectAdmin` into `core/src/DirectAdmin`.

@@ -72,7 +72,7 @@ try {
         new Installer($client, $files, $keys, $domains, $panel->sites()),
         $keys,
         new Reissuer($client, $files, $keys),
-        new Alerts($files, new SendmailMailer($config->brandName()), static fn (): string => $domains->contactEmail(), $config),
+        new Alerts($files, new SendmailMailer($config->brandName(), '/usr/sbin/sendmail', (string)getenv('SSLPLUGIN_MAIL_FROM')), static fn (): string => $domains->contactEmail(), $config),
         $domains,
     );
     // a certificate was saved on this slot (DirectAdmin's hook): the certificates of the plugin installed there are

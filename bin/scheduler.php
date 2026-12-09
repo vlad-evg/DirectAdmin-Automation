@@ -111,6 +111,16 @@ foreach ($jobs ? (glob(Plugin::USERS . '/*/user.conf') ?: []) : [] as $file) {
         continue; // a suspended user is left as it is
     }
 
+    // alert mails come from the user's hosting provider (the reseller or admin who created the account): the job
+    // runs as the user, whose own address on this server (user@hostname) is often not a real mailbox
+    $from    = '';
+    $creator = preg_match('/^creator=(.+)$/m', $conf, $m) === 1 ? trim($m[1]) : '';
+    if ($creator !== '' && Api::validUser($creator)
+        && preg_match('/^email=(.+)$/m', (string)@file_get_contents(Plugin::USERS . '/' . $creator . '/user.conf'), $m) === 1) {
+        $from = trim(explode(',', $m[1])[0]);
+        $from = filter_var($from, FILTER_VALIDATE_EMAIL) !== false ? $from : '';
+    }
+
     $url = trim((string)shell_exec(escapeshellarg(Plugin::DA) . ' api-url --user=' . escapeshellarg($user) . ' 2>/dev/null | tail -n 1'));
     if (!str_starts_with($url, 'http')) {
         Plugin::log('user ' . $user . ': DirectAdmin gave no login key, skipped', 'error');
@@ -122,7 +132,7 @@ foreach ($jobs ? (glob(Plugin::USERS . '/*/user.conf') ?: []) : [] as $file) {
         [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
         $pipes,
         '/',
-        ['PATH' => '/usr/local/bin:/usr/bin:/bin', 'HOME' => (string)$account['dir'], 'USER' => $user, 'LOGNAME' => $user, 'LANG' => 'C', 'SSLPLUGIN_DA_API' => $url],
+        ['PATH' => '/usr/local/bin:/usr/bin:/bin', 'HOME' => (string)$account['dir'], 'USER' => $user, 'LOGNAME' => $user, 'LANG' => 'C', 'SSLPLUGIN_DA_API' => $url, 'SSLPLUGIN_MAIL_FROM' => $from],
     );
     unset($url);
     if (!is_resource($process)) {
