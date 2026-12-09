@@ -1,3 +1,13 @@
+0.8.0 (2026-12-09)
+Development version: not for production servers, not public.
+
+- Server certificate: the certificate of the server's host name (DirectAdmin panel on port 2222, mail and FTP
+  servers) can now come from a token. On the administrator's page, "Order it from my account" lets this
+  administrator account order it: at user level the host name then shows up among its websites, and the plugin
+  proves, installs and renews it like any website (validation file in the default website's folder). When the
+  plugin installs it, DirectAdmin's own automatic certificate for the host name is switched off; when the order
+  ends it is switched back on if it was set up before.
+
 0.7.0 (2026-12-09)
 Development version: not for production servers, not public.
 
