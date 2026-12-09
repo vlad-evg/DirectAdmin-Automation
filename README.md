@@ -2,6 +2,7 @@
 
 One DirectAdmin plugin for TheSSLStore and GoGetSSL certificate tokens, talking only to the GGS Gateway.
 Plan and tracker: see the "Unified DirectAdmin plugin" plan document and tracker sheet.
+Guides: [administrator](docs/admin-guide.md), [user](docs/user-guide.md); changes: [release_notes.txt](release_notes.txt).
 
 ## Layout
 
