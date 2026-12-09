@@ -16,6 +16,8 @@ declare(strict_types=1);
  *   scheduler.php --only=USER  one user (after a DirectAdmin event, see hooks/)
  *   scheduler.php --gone=USER  take a removed user out of the overview
  *   scheduler.php --sites      the jobs also check that the websites of their certificates still exist
+ *   scheduler.php --look=SLOT  the job compares the certificate on that slot with the plugin's now (a certificate was
+ *                              saved there, see hooks/domain_tls_cert_save_post.sh)
  *   scheduler.php --delay=N    wait N seconds first
  */
 
@@ -37,6 +39,7 @@ $sites = in_array('--sites', $argv, true);
 $only  = '';
 $gone  = '';
 $delay = 0;
+$look  = '';
 foreach ($argv as $argument) {
     if (str_starts_with($argument, '--only=')) {
         $only = substr($argument, 7);
@@ -51,6 +54,9 @@ foreach ($argv as $argument) {
         if (!Api::validUser($gone)) {
             exit(1);
         }
+    }
+    if (str_starts_with($argument, '--look=') && preg_match('/^[a-z0-9.-]{1,253}$/', substr($argument, 7)) === 1) {
+        $look = substr($argument, 7);
     }
     if (str_starts_with($argument, '--delay=')) {
         $delay = max(0, min(300, (int)substr($argument, 8)));
@@ -112,7 +118,7 @@ foreach ($jobs ? (glob(Plugin::USERS . '/*/user.conf') ?: []) : [] as $file) {
     }
 
     $process = proc_open(
-        array_merge([$runAs, '-u', $user, '--', Plugin::PHP, '-n', __DIR__ . '/job.php', 'job:run'], $sites ? ['--sites'] : []),
+        array_merge([$runAs, '-u', $user, '--', Plugin::PHP, '-n', __DIR__ . '/job.php', 'job:run'], $sites ? ['--sites'] : [], $look !== '' && $only === $user ? ['--look=' . $look] : []),
         [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
         $pipes,
         '/',
@@ -164,6 +170,11 @@ foreach ($jobs ? (glob(Plugin::USERS . '/*/user.conf') ?: []) : [] as $file) {
     }
     if (!empty($report['ran'])) {
         Plugin::log('user ' . $user . ': ' . count($rows) . ' certificate(s) checked');
+    }
+    foreach (array_slice((array)($report['handed_back'] ?? []), 0, 50) as $slot) {
+        if (is_string($slot) && preg_match('/^[a-z0-9.-]{1,253}$/', $slot) === 1) {
+            Plugin::log('user ' . $user . ': ' . $slot . " handed back to DirectAdmin's own certificates (no certificate of the plugin needs it any more)");
+        }
     }
 }
 

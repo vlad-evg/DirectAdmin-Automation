@@ -7,16 +7,17 @@ namespace SslPlugin\DirectAdmin;
 use SslPlugin\Order\CertBundle;
 
 /**
- * The certificate DirectAdmin serves for a domain (and its www name, mail and the other service names that
- * DirectAdmin ties to the domain).
+ * The certificate DirectAdmin serves for a website: a domain (with its www name, mail and the other service names
+ * DirectAdmin ties to it), a subdomain or a domain pointer. Each is one certificate slot (cert id = the website's
+ * name) in the TLS settings of the domain it belongs to; Domains::parentOf() names that domain.
  *
  * Every install goes through DirectAdmin's TLS API with the ACME skip list switched on: since DirectAdmin 1.706
  * its own ACME (Let's Encrypt, ZeroSSL...) replaces any certificate it does not manage, an invalid one within
- * minutes and a valid one once 65% of its lifetime has passed. A domain on the skip list is left alone.
+ * minutes and a valid one once 65% of its lifetime has passed. A slot on the domain's skip list is left alone.
  */
 final class Sites implements \SslPlugin\Panel\Sites
 {
-    public function __construct(private readonly Api $api)
+    public function __construct(private readonly Api $api, private readonly ?Domains $domains = null, private readonly ?SkipLedger $ledger = null)
     {
     }
 
@@ -30,7 +31,7 @@ final class Sites implements \SslPlugin\Panel\Sites
     {
         $domain = self::plain($domain);
         try {
-            $answer = $this->api->json('GET', self::path($domain) . '/certs/' . rawurlencode($domain) . '/files');
+            $answer = $this->api->json('GET', $this->slot($domain) . '/files');
         } catch (ApiException $e) {
             return null;
         }
@@ -64,6 +65,7 @@ final class Sites implements \SslPlugin\Panel\Sites
     public function install(string $domain, string $certificate, string $key, string $chain): void
     {
         $this->put($domain, $certificate, $key, $chain, true);
+        $this->ledger?->record(self::plain($domain), CertBundle::fingerprintOf($certificate));
     }
 
     /** Puts back what current() returned, with the skip list as it was. */
@@ -98,7 +100,7 @@ final class Sites implements \SslPlugin\Panel\Sites
                 return false;
             }
             $this->setSkipped($domain, false);
-            $this->api->json('POST', self::path($domain) . '/provision-certs?nonblock=true');
+            $this->api->json('POST', $this->path($domain) . '/provision-certs?nonblock=true');
         } catch (ApiException $e) {
             return false;
         }
@@ -110,7 +112,7 @@ final class Sites implements \SslPlugin\Panel\Sites
     {
         $domain = self::plain($domain);
         $body   = ['cert' => trim($certificate), 'key' => trim($key), 'chain' => self::split($chain)];
-        $base   = self::path($domain) . '/certs/' . rawurlencode($domain) . '/files';
+        $base   = $this->slot($domain) . '/files';
 
         $check = $this->api->json('PUT', $base . '?dry-run=true', $body);
         $this->refuseOnError($check, 'DirectAdmin did not accept the certificate');
@@ -147,9 +149,9 @@ final class Sites implements \SslPlugin\Panel\Sites
     /** @return array<string,mixed> */
     private function acmeConfig(string $domain): array
     {
-        $answer = $this->api->json('GET', self::path($domain) . '/acme-config');
+        $answer = $this->api->json('GET', $this->path($domain) . '/acme-config');
         if ($answer['status'] !== 200 || !is_array($answer['data'])) {
-            throw new ApiException('The ACME settings of ' . $domain . ' could not be read.');
+            throw new ApiException('The ACME settings of ' . $this->parent($domain) . ' could not be read.');
         }
 
         return $answer['data'];
@@ -157,15 +159,23 @@ final class Sites implements \SslPlugin\Panel\Sites
 
     private function setSkipped(string $domain, bool $skipped): void
     {
+        $domain = self::plain($domain);
         $config = $this->acmeConfig($domain);
         $list   = array_values(array_filter((array)($config['skipDNSNames'] ?? []), static fn ($n): bool => strtolower((string)$n) !== $domain));
         if ($skipped) {
             $list[] = $domain;
         }
         $config['skipDNSNames'] = $list;
-        $answer                 = $this->api->json('PUT', self::path($domain) . '/acme-config', $config);
+        // DirectAdmin sends dnsEnvironment as a JSON object; decoded into a PHP array an empty one would go back
+        // as [] and DirectAdmin refuses the whole change (HTTP 400)
+        foreach ($config as $field => $value) {
+            if ($value === [] && $field !== 'skipDNSNames') {
+                $config[$field] = new \stdClass();
+            }
+        }
+        $answer = $this->api->json('PUT', $this->path($domain) . '/acme-config', $config);
         if ($answer['status'] >= 300) {
-            throw new ApiException('The ACME settings of ' . $domain . ' could not be changed.');
+            throw new ApiException('The ACME settings of ' . $this->parent($domain) . ' could not be changed.');
         }
     }
 
@@ -177,9 +187,25 @@ final class Sites implements \SslPlugin\Panel\Sites
         return array_map('trim', $match[0]);
     }
 
-    private static function path(string $domain): string
+    /** The TLS settings of the domain the website belongs to. */
+    private function path(string $site): string
     {
-        return '/api/domain-tls/domains/' . rawurlencode($domain);
+        return '/api/domain-tls/domains/' . rawurlencode($this->parent($site));
+    }
+
+    /** The website's own certificate slot. */
+    private function slot(string $site): string
+    {
+        return $this->path($site) . '/certs/' . rawurlencode(self::plain($site));
+    }
+
+    /** A website that is not in the user's list is asked for as a domain: DirectAdmin answers 404 if it is not one. */
+    private function parent(string $site): string
+    {
+        $site   = self::plain($site);
+        $parent = $this->domains?->parentOf($site) ?? '';
+
+        return $parent !== '' ? $parent : $site;
     }
 
     private static function plain(string $domain): string

@@ -31,7 +31,7 @@ final class ProofZones implements \SslPlugin\Panel\ProofZones
     {
         $name = self::plain(str_starts_with($name, '*.') ? substr($name, 2) : $name);
         $zone = '';
-        foreach ($this->domains->names() as $domain) {
+        foreach ($this->domains->zones() as $domain) {
             if (($name === $domain || str_ends_with($name, '.' . $domain)) && strlen($domain) > strlen($zone)) {
                 $zone = $domain;
             }
@@ -144,7 +144,7 @@ final class ProofZones implements \SslPlugin\Panel\ProofZones
             $value = self::plain($value);
         }
         $label = '/^(?:\*\.)?(?:[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?\.)*[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9])?$/';
-        if (!in_array($type, self::TYPES, true) || $zone === '' || !in_array($zone, $this->domains->names(), true)
+        if (!in_array($type, self::TYPES, true) || $zone === '' || !in_array($zone, $this->domains->zones(), true)
             || !preg_match($label, $host) || ($host !== $zone && !str_ends_with($host, '.' . $zone))) {
             throw new ProofException('The certificate authority gave a DNS record the plugin does not accept.');
         }

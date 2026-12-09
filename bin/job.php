@@ -9,7 +9,7 @@ ini_set('serialize_precision', '-1');
  * It follows the user's orders (validation, issue, install, renewal, replacement) exactly as the pages do,
  * through DirectAdmin's API with the login key the scheduler passed in SSLPLUGIN_DA_API.
  *
- *   job.php job:run [--sites]   prints the report the scheduler keeps for the administrator's page
+ *   job.php job:run [--sites] [--look=SLOT]   prints the report the scheduler keeps for the administrator's page
  *   job.php version
  */
 
@@ -27,6 +27,7 @@ use SslPlugin\Order\Prover;
 use SslPlugin\Order\Reissuer;
 use SslPlugin\Store\AccountStore;
 use SslPlugin\Store\ServerId;
+use SslPlugin\Store\StoreData;
 use SslPlugin\Version;
 use SslPlugin\Worker\AccountJob;
 
@@ -42,7 +43,7 @@ if ($command === 'version') {
     exit(0);
 }
 if ($command !== 'job:run') {
-    fwrite(STDERR, "Commands: version, job:run [--sites]\n");
+    fwrite(STDERR, "Commands: version, job:run [--sites] [--look=SLOT]\n");
     exit(2);
 }
 if (posix_geteuid() === 0) {
@@ -74,7 +75,33 @@ try {
         new Alerts($files, new SendmailMailer($config->brandName()), static fn (): string => $domains->contactEmail(), $config),
         $domains,
     );
-    echo json_encode($job->run(in_array('--sites', $argv, true)), JSON_UNESCAPED_SLASHES), "\n";
+    // a certificate was saved on this slot (DirectAdmin's hook): the certificates of the plugin installed there are
+    // compared with what the slot serves in this run, not only at the daily look
+    foreach ($argv as $argument) {
+        $slot = str_starts_with($argument, '--look=') ? strtolower(substr($argument, 7)) : '';
+        if ($slot !== '' && preg_match('/^[a-z0-9.-]{1,253}$/', $slot) === 1) {
+            $files->update(static function (StoreData $data) use ($slot): void {
+                foreach ($data->all() as $record) {
+                    if ($record->unseenSince === 0 && in_array($slot, array_map('strval', (array)($record->installed['sites'] ?? [])), true)) {
+                        $record->unseenSince = time();
+                        $data->put($record);
+                    }
+                }
+            });
+        }
+    }
+    $report = $job->run(in_array('--sites', $argv, true));
+    // DirectAdmin only: slots no certificate of the plugin needs any more go back to DirectAdmin's own
+    // certificates (see Handover). Also when the user has no certificate left, which the core's run skips.
+    $data = $files->read();
+    if (!$files->isFromAnotherServer($data)) {
+        try {
+            $report['handed_back'] = $panel->handover()->run($data);
+        } catch (Throwable $e) {
+            fwrite(STDERR, 'handover: ' . $e->getMessage() . "\n"); // tried again on the next run
+        }
+    }
+    echo json_encode($report, JSON_UNESCAPED_SLASHES), "\n";
     exit(0);
 } catch (Throwable $e) {
     fwrite(STDERR, get_class($e) . ': ' . $e->getMessage() . "\n");

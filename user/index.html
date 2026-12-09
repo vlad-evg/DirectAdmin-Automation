@@ -37,13 +37,21 @@ try {
     [$method, $query, $post] = Plugin::request();
     $account = posix_getpwuid(posix_geteuid());
     $store   = new AccountStore((string)($account['dir'] ?? ''), ServerId::current());
+    $panel   = new Panel(Api::fromPage(), (string)($account['dir'] ?? ''), $store->directory());
+    // A redirecting domain pointer cannot show a validation file (every address of it redirects), so when it is
+    // the certificate's domain and the customer left the method to the plugin, it is proven with a DNS record.
+    // (The core does the same by itself for extra names through Domains::provenByDnsOnly.)
+    if ($method === 'POST' && ($query['page'] ?? '') === 'configure' && in_array((string)($post['proof'] ?? 'auto'), ['', 'auto'], true)
+        && is_string($post['domain'] ?? null) && $panel->domains()->provenByDnsOnly($post['domain'])) {
+        $post['proof'] = 'dns';
+    }
     $app     = new App(
         $store,
         new Client(new CurlTransport(), $config->environment()),
         $config,
         $guard,
         $view,
-        new Panel(Api::fromPage(), (string)($account['dir'] ?? ''), $store->directory()),
+        $panel,
         \SslPlugin\Panel\WebLook::fetch(...),
     );
     $content = $app->handle($method, $query, $post);

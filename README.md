@@ -16,20 +16,42 @@ Plan and tracker: see the "Unified DirectAdmin plugin" plan document and tracker
   `tools/build.sh` copies it from the cPanel plugin's repository at the commit named in `core.lock` and puts
   `lib/DirectAdmin` into `core/src/DirectAdmin`.
 
+## Websites
+
+Every website is one certificate slot in DirectAdmin's TLS settings (`cert id` = the website's name), held by the
+domain it belongs to (`lib/DirectAdmin/Domains.php`):
+
+- domains (main and addon): folder `domains/<d>/public_html`, www included;
+- subdomains: their own folder as DirectAdmin lists it (`CMD_SUBDOMAIN`), no www vhost (a www name a CA adds on its
+  own counts as the subdomain's);
+- domain pointers, alias: the domain's folder, www included;
+- domain pointers, redirect: no folder (every address redirects), so they are proven with a DNS record.
+
+Subdomains of pointers (shop.pointer.tld) are not offered.
+
 ## How certificates reach the website
 
-The certificate goes in through DirectAdmin's own TLS API (`PUT /api/domain-tls/domains/{d}/certs/{d}/files`,
+The certificate goes in through DirectAdmin's own TLS API (`PUT /api/domain-tls/domains/{domain}/certs/{slot}/files`,
 checked with `?dry-run` first) with `?update-acme-skiplist=true`, so DirectAdmin's built-in Let's Encrypt
-leaves it alone. When a replaced certificate no longer names a website, that website goes back to DirectAdmin's ACME (skip entry removed,
-`provision-certs`). DirectAdmin keeps no private keys of its own: the plugin keeps them in `~/.sslplugin/keys`.
+leaves the slot alone. DirectAdmin keeps no private keys of its own: the plugin keeps them in `~/.sslplugin/keys`.
+
+The plugin remembers which slots it put on the skip list (`~/.sslplugin/da-skipped.json`, with the fingerprint it
+installed). After every run, a slot no live certificate of the plugin needs any more (order ended, renewal went to
+other websites) goes back to DirectAdmin's own certificates (skip entry removed, `provision-certs`), as long as the
+plugin's certificate is still the one there (`Handover.php`). When anything saves a certificate on a slot,
+`hooks/domain_tls_cert_save_post.sh` makes the next run compare it with the plugin's at once (otherwise daily), so a
+certificate DirectAdmin replaced while the order is live is put back within minutes.
 
 ## Working on it
 
-    bash tools/qa.sh          # build, lint with the server's PHP, install through the plugin manager
+    bash tools/qa.sh          # core tests, build, lint with the server's PHP, install (or update in place)
+    bash tools/qa.sh core     # only the shared core's tests, on DirectAdmin's PHP with -n
     bash tools/qa.sh lint
 
 `tools/qa.env` (not in git) names the dev server: `QA_HOST`, `QA_KEY`.
 `tests/manual/walk-enroll.sh USER DOMAIN < token` places a sandbox order through the real user page.
+`tests/manual/domains.php USER [name ...]` (as root) prints the websites the adapter sees.
+`tests/manual/handover.php USER SLOT` (as root) pretends the certificate on SLOT ended and runs the hand-over.
 
 ## Release
 
