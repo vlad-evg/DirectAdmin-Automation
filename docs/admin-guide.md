@@ -10,7 +10,8 @@ customer, installs the certificate, replaces it when it is reissued or renewed, 
 ## Requirements
 
 - DirectAdmin 1.716 or later with the Evolution skin (tested on 1.716).
-- Apache as the web server (nginx, OpenLiteSpeed and LiteSpeed have not been tested yet).
+- Any web server CustomBuild sets up: Apache, nginx + Apache, nginx or OpenLiteSpeed (all four tested on 1.716;
+  LiteSpeed Enterprise not tested yet).
 - DirectAdmin's own PHP at `/usr/local/bin/php` (CustomBuild); the plugin uses no PHP extensions beyond the defaults.
 - Outgoing HTTPS from the server, so the plugin can reach the certificate service.
 - A working mail system on the server, if you want customers to get alerts.
@@ -116,6 +117,6 @@ the administrator who created the account), with your name from the settings and
 |---|---|
 | "The scheduled task is missing" | Install the same version again; it puts `/etc/cron.d/sslplugin` back. |
 | "The background job has not finished a run for over an hour" | Check the **Log** page and `/etc/cron.d/sslplugin`. |
-| An order waits on "A test file … could not be seen from outside" | The domain points to another server, or something in front of the website (redirect, firewall, proxy) hides the file. For a domain added a minute ago, wait a minute: DirectAdmin needs that long to serve it. |
+| An order waits on "A test file … could not be seen from outside" | The domain points to another server, or something in front of the website (redirect, firewall, proxy) hides the file. For a domain added a moment ago, wait a few minutes: DirectAdmin reloads the web server for it about a minute later (nginx and OpenLiteSpeed take longer). |
 | "Please upload the package as sslplugin.tar.gz" | Remove the entry and upload the file again under exactly that name. |
 | A certificate needs attention | Open the customer's certificate (log in as the customer); the page says what is wrong and what to do. |
