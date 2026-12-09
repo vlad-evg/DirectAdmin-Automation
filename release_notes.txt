@@ -1,3 +1,10 @@
+0.7.0 (2026-12-09)
+Development version: not for production servers, not public.
+
+- Logo: the administrator's Settings page takes a logo (PNG, JPG or WebP, no SVG), shown above the customers'
+  pages in place of the name. DirectAdmin passes no uploaded files to plugin pages, so the browser makes the
+  picture logo-sized and sends it with the form; the server checks and redraws it like any upload.
+
 0.6.0 (2026-12-09)
 Development version: not for production servers, not public.
 
