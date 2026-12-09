@@ -23,7 +23,7 @@ subprocess.run(["bash", "tools/build.sh"], check=True)
 version = re.search(r"^version=(.+)$", open("plugin.conf", encoding="utf-8").read(), re.M).group(1).strip()
 os.makedirs("dist/%s" % version, exist_ok=True)
 out = "dist/%s/sslplugin.tar.gz" % version
-EXEC = re.compile(r"^(user|admin)/[^/]+\.(html|raw)$|^(hooks|scripts)/[^/]+\.sh$")
+EXEC = re.compile(r"^(user|reseller|admin)/[^/]+\.(html|raw)$|^(hooks|scripts)/[^/]+\.sh$")
 entries = []
 for folder, dirs, names in os.walk("dist/build"):
     for d in dirs:

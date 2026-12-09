@@ -12,6 +12,7 @@
  * @var bool $scheduled  the cron entry exists
  * @var bool $sandbox
  * @var string $version
+ * @var bool $reseller  a reseller's page: only its own account and the accounts it created, no server settings
  */
 use SslPlugin\View\View;
 
@@ -29,8 +30,9 @@ $ago = static function (int $time): string {
 <div class="sp-head">
     <div>
         <h1 class="sp-title">SSL Certificates</h1>
-        <p class="sp-lead">Certificates the customers on this server manage with the plugin.</p>
+        <p class="sp-lead"><?= ($reseller ?? false) ? 'Certificates of your customers (and of your own account) managed with the plugin. Customers add and manage them on their own SSL Certificates page.' : 'Certificates the customers on this server manage with the plugin.' ?></p>
     </div>
+<?php if (!($reseller ?? false)): ?>
     <div class="sp-row">
         <a class="sp-btn" href="<?= $e($pages) ?>">Add or manage certificates</a>
         <a class="sp-btn" href="<?= $e($self . '?page=log') ?>">Log</a>
@@ -41,16 +43,18 @@ $ago = static function (int $time): string {
             <button class="sp-btn sp-btn--primary" type="submit">Check all customers now</button>
         </form>
     </div>
+<?php endif; ?>
 </div>
 
 <?php if ($flash !== null): ?>
 <?= $this->part('notice', $flash) ?>
 <?php endif; ?>
-<?php if ($sandbox): ?>
+<?php if ($sandbox && !($reseller ?? false)): ?>
 <?= $this->part('notice', ['tone' => 'warning', 'title' => 'Test mode is on', 'text' => 'Tokens are checked against the test environment and certificates are not trusted by browsers. Switch it off in Settings before customers use the plugin.']) ?>
 <?php endif; ?>
-<?php if (!$scheduled): ?>
-<?= $this->part('notice', ['tone' => 'danger', 'title' => 'The scheduled task is missing', 'text' => 'Without it certificates only move on when a customer opens the page. Install the plugin again (same version) to put the task back into Plesk\'s scheduler.']) ?>
+<?php if ($reseller ?? false): ?>
+<?php elseif (!$scheduled): ?>
+<?= $this->part('notice', ['tone' => 'danger', 'title' => 'The scheduled task is missing', 'text' => 'Without it certificates only move on when a customer opens the page. Install the plugin again (same version) to put the task back (/etc/cron.d/sslplugin).']) ?>
 <?php elseif ($writtenAt > 0 && time() - $writtenAt > 3600): ?>
 <?= $this->part('notice', ['tone' => 'warning', 'title' => 'The background job has not finished a run for over an hour', 'text' => 'Last run: ' . gmdate('j M Y, H:i', $writtenAt) . ' UTC. Check /etc/cron.d/sslplugin and the Log page.']) ?>
 <?php endif; ?>
@@ -68,7 +72,7 @@ $ago = static function (int $time): string {
 <div class="sp-card">
     <div class="sp-empty">
         <h2 class="sp-subtitle">No certificates yet</h2>
-        <p class="sp-lead">Nobody on this server has added a certificate yet. A certificate shows up here a few minutes after a customer adds a token.</p>
+        <p class="sp-lead"><?= ($reseller ?? false) ? 'None of your customers has added a certificate yet.' : 'Nobody on this server has added a certificate yet.' ?> A certificate shows up here a few minutes after a customer adds a token.</p>
     </div>
 </div>
 <?php else: ?>

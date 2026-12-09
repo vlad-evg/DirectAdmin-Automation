@@ -7,6 +7,8 @@ Plan and tracker: see the "Unified DirectAdmin plugin" plan document and tracker
 
 - `plugin.conf`, `user/`, `admin/`, `hooks/`, `scripts/` - the DirectAdmin plugin itself.
   `user/index.html` runs as the logged-in user, `admin/index.html` as root (`admin_run_as=root`).
+  `reseller/index.html` runs as the reseller and shows `data/resellers/<reseller>.json`, which the scheduler writes for
+  each reseller (its own account + the accounts it created, owned by that reseller, 0600). Read only.
   `user/index.raw` sends certificate files (the Download card posts there): DirectAdmin puts no frame around a
   `.raw` file and takes the HTTP headers from its output. Both user files share `lib/DirectAdmin/UserPage.php`.
   Evolution shows plugin pages in a same-origin iframe of `/CMD_PLUGINS/sslplugin/...`, so relative links work.

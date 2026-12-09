@@ -11,7 +11,7 @@ OUT=dist/build
 rm -rf "$OUT" && mkdir -p "$OUT/core"
 
 cp plugin.conf "$OUT/"
-cp -r user admin bin hooks scripts "$OUT/"
+cp -r user reseller admin bin hooks scripts "$OUT/"
 [ -d images ] && cp -r images "$OUT/"
 
 git -C "$CORE_REPO" archive "$CORE_REF" src VERSION templates/cpanel templates/parts templates/whm pages/cpanel/assets | tar -x -C "$OUT/core"

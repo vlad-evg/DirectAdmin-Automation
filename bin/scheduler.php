@@ -195,5 +195,61 @@ if ($only === '' && $jobs) {
 ksort($accounts);
 Index::write($accounts, Plugin::INDEX);
 @chmod(Plugin::INDEX, 0600);
+resellerFiles($accounts);
 flock($lock, LOCK_UN);
 exit(0);
+
+/**
+ * A reseller sees the certificates of its own account and of the accounts it created (reseller/index.html, which
+ * runs as the reseller and can read nothing of root's). One file per reseller in data/resellers/, the same format as
+ * data/index.json, owned by that reseller and readable by it alone. Files of resellers with nothing left are removed.
+ *
+ * @param array<string,array<int,array<string,mixed>>> $accounts
+ */
+function resellerFiles(array $accounts): void
+{
+    $reseller = static function (string $user): bool {
+        return Api::validUser($user) && preg_match('/^usertype=reseller$/m', (string)@file_get_contents(Plugin::USERS . '/' . $user . '/user.conf')) === 1;
+    };
+    $by = [];
+    foreach ($accounts as $account => $rows) {
+        $account = (string)$account;
+        if (!Api::validUser($account)) {
+            continue;
+        }
+        if ($reseller($account)) {
+            $by[$account][$account] = $rows;
+        }
+        $creator = preg_match('/^creator=(.+)$/m', (string)@file_get_contents(Plugin::USERS . '/' . $account . '/user.conf'), $m) === 1 ? trim($m[1]) : '';
+        if ($creator !== $account && $reseller($creator)) {
+            $by[$creator][$account] = $rows;
+        }
+    }
+    $folder = Plugin::DATA . '/resellers';
+    @mkdir($folder, 0711, true);
+    @chown($folder, 0);
+    @chmod($folder, 0711);
+    foreach ($by as $name => $rows) {
+        $owner = posix_getpwnam((string)$name);
+        if ($owner === false || (int)$owner['uid'] === 0) {
+            unset($by[$name]);
+            continue;
+        }
+        ksort($rows);
+        $file = $folder . '/' . $name . '.json';
+        $temp = $file . '.new';
+        @unlink($temp);
+        if (!Index::write($rows, $temp)) {
+            continue;
+        }
+        // owned by the reseller before it gets its place: never a moment where another user could read it
+        @chown($temp, (int)$owner['uid']);
+        @chmod($temp, 0600);
+        @rename($temp, $file);
+    }
+    foreach (glob($folder . '/*.json') ?: [] as $file) {
+        if (!isset($by[basename($file, '.json')])) {
+            @unlink($file);
+        }
+    }
+}

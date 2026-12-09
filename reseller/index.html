@@ -1,0 +1,56 @@
+#!/usr/local/bin/php -nq
+<?php
+
+declare(strict_types=1);
+
+/**
+ * DirectAdmin reseller side (Extra Features → SSL Certificates at reseller level). Runs as the reseller, which can
+ * read nothing of root's: it shows the overview the scheduler keeps for this reseller alone
+ * (data/resellers/<reseller>.json: its own account and the accounts it created). Read only: no settings, no runs.
+ */
+
+require dirname(__DIR__) . '/core/src/Autoload.php';
+
+use SslPlugin\DirectAdmin\Api;
+use SslPlugin\DirectAdmin\Plugin;
+use SslPlugin\View\View;
+use SslPlugin\Web\FormGuard;
+use SslPlugin\Whm\Overview;
+
+Plugin::boot();
+$core  = dirname(__DIR__) . '/core';
+$guard = new FormGuard((string)getenv('SESSION_KEY'), (string)getenv('USERNAME'));
+$view  = new View($core . '/templates', ['self' => 'index.html', 'guard' => $guard]);
+
+try {
+    $user    = (string)getenv('USERNAME');
+    $account = function_exists('posix_getpwuid') ? posix_getpwuid(posix_geteuid()) : false;
+    // the file is chosen by the system user this page runs as, never by anything in the request
+    if (posix_geteuid() === 0 || !Api::validUser($user) || !is_array($account) || $account['name'] !== $user || (string)getenv('SESSION_KEY') === '') {
+        throw new RuntimeException('No DirectAdmin reseller session.');
+    }
+    $overview = Overview::load(Plugin::DATA . '/resellers/' . $user . '.json');
+    $rows     = [];
+    foreach ($overview->rows as $row) {
+        $rows[] = ['owner' => (string)$row['account']] + $row;
+    }
+    $content = $view->render('directadmin/overview', [
+        'reseller'  => true,
+        'flash'     => null,
+        'rows'      => $rows,
+        'counts'    => $overview->counts,
+        'writtenAt' => $overview->writtenAt,
+        'scheduled' => true,
+        'sandbox'   => false,
+        'version'   => Plugin::version(),
+        'pages'     => '/CMD_PLUGINS/' . Plugin::ID . '/index.html',
+    ]);
+} catch (Throwable $e) {
+    error_log('sslplugin reseller: ' . get_class($e) . ': ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
+    $content = $view->render('cpanel/problem', ['title' => 'Something went wrong', 'text' => 'The page could not be shown.', 'code' => 'RESELLER']);
+}
+?>
+<style><?= (string)@file_get_contents($core . '/assets/sslplugin.css') ?>
+.sp{max-width:1200px;margin:0 auto;padding:8px 4px;text-align:left}
+</style>
+<div class="sp"><?= $content ?></div>
