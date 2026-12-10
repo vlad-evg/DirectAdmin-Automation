@@ -94,7 +94,7 @@ switch ($argv[1] ?? '') {
         exit(0);
     case 'check':
         $state = $updater->check();
-        if (in_array('--auto', $argv, true) && ($state['available'] ?? false) && Settings::current(Plugin::CONFIG)['updates'] === 'auto') {
+        if (in_array('--auto', $argv, true) && $updater->autoInstallable() && Settings::current(Plugin::CONFIG)['updates'] === 'auto') {
             $result = $updater->install();
             $print($result);
             exit($result['ok'] ? 0 : 1);

@@ -63,6 +63,14 @@ final class Updater
         return $data;
     }
 
+    /** The daily automatic install: never a version the administrator went back from (installing it by hand still works) */
+    public function autoInstallable(): bool
+    {
+        $state = $this->state();
+
+        return $state['available'] && !$state['running'] && (string)$state['latest'] !== (string)($state['skip'] ?? '');
+    }
+
     /** @return array<string,mixed> the state after the check */
     public function check(?int $now = null): array
     {
@@ -140,6 +148,7 @@ final class Updater
         $problem = $this->put($this->work . '/backup', $to, true);
         if ($problem === '') {
             ($this->run)(['rm', '-rf', $this->work . '/backup']); // one step back only
+            $this->remember(['skip' => $from]); // the daily automatic install leaves this version alone
         }
 
         return $this->finish($problem === '', $problem === '' ? 'Version ' . $to . ' is installed again.' : $problem, $from, $to, $now, true);
