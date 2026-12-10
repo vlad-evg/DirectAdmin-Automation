@@ -1,3 +1,14 @@
+0.11.0 (2026-12-10)
+Development version: not for production servers, not public.
+
+- Signed self-update: the plugin looks for a new version once a day and shows it on the administrator page and
+  the new Updates page; Install there, or switch on automatic installs in Settings. Every release is checked
+  against the publisher's signature (the same keys as the WHMCS module), the package against its checksum and
+  every file against the signed list. The installed version is kept; a version that does not start is taken back
+  by itself and not tried again automatically. "Go back to version X" goes one step back by hand.
+- Works with DirectAdmin's own PHP 8.3 (the signature is checked with sodium; shared core).
+- Removing the plugin also removes the kept copy (/var/lib/sslplugin-update).
+
 0.10.0 (2026-12-10)
 Development version: not for production servers, not public.
 
