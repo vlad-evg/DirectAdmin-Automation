@@ -1,3 +1,15 @@
+0.10.0 (2026-12-10)
+Development version: not for production servers, not public.
+
+- E-mail alerts page: each user can send the alert e-mails to another address or switch them off (shared core).
+- Downloads also for issued certificates that no website on this server uses (shared core).
+- Certificate replaced somewhere else: the page now explains the DirectAdmin way to hand over the key (paste the
+  certificate with its key on DirectAdmin's SSL page, then "I uploaded the key").
+- Fixed: a certificate pasted by hand on DirectAdmin's SSL page was served without its intermediate certificates
+  (DirectAdmin switches its CA certificate off). The plugin now installs it again with the chain, right away after
+  "I uploaded the key" or at the daily look.
+- Tested on DirectAdmin: replaced elsewhere (take over, I uploaded the key, leave it to the other system) and the
+  pause after a server move.
 0.9.1 (2026-12-09)
 Development version: not for production servers, not public.
 
