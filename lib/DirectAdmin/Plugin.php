@@ -32,7 +32,7 @@ final class Plugin
     public static function boot(): void
     {
         PanelName::set('DirectAdmin');
-        PanelName::setKeyPlace('in the plugin (DirectAdmin keeps no private keys of its own)');
+        PanelName::setKeyPlace('under SSL Certificates, pasted together with its certificate (DirectAdmin takes no key on its own)');
     }
 
     /** Version of the plugin, from plugin.conf. */

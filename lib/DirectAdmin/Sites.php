@@ -47,6 +47,9 @@ final class Sites implements \SslPlugin\Panel\Sites
             return null;
         }
         $chain = array_values(array_filter(array_map(static fn ($c): string => trim((string)$c), (array)($data['chain'] ?? []))));
+        if ($chain !== [] && !$this->chainServed($domain)) {
+            $chain = []; // DirectAdmin keeps an old chain file but does not serve it: the core then installs again with the chain
+        }
 
         return [
             'fingerprint' => CertBundle::fingerprintOf($certificate),
@@ -315,6 +318,25 @@ final class Sites implements \SslPlugin\Panel\Sites
     private function slot(string $site): string
     {
         return $this->path($site) . '/certs/' . rawurlencode(self::plain($site));
+    }
+
+    /**
+     * Whether DirectAdmin serves the domain's chain. A certificate pasted on DirectAdmin's own SSL page switches
+     * "Use a CA certificate" off, and the JSON API still lists the old chain file, so the website sends the
+     * certificate alone. Only main and addon domains have that switch; for the rest the JSON answer stands.
+     */
+    private function chainServed(string $domain): bool
+    {
+        if ($this->parent($domain) !== self::plain($domain)) {
+            return true;
+        }
+        try {
+            $answer = $this->api->command('CMD_API_SSL', ['domain' => self::plain($domain), 'view' => 'cacert'], false);
+        } catch (ApiException $e) {
+            return true;
+        }
+
+        return ($answer['enabled'] ?? 'yes') !== 'no';
     }
 
     /** A website that is not in the user's list is asked for as a domain: DirectAdmin answers 404 if it is not one. */
