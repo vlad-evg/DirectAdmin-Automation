@@ -30,8 +30,33 @@ open.
 
 ### Update
 
-Upload the new `sslplugin.tar.gz` in the Plugin Manager the same way. Your settings, the overview and every
-customer's certificates and keys are kept.
+The plugin updates itself from version 0.11.0 on. It looks for a new version once a day (a line in
+`/etc/cron.d/sslplugin`, at a time of its own on each server). A new version is shown on the administrator page and
+on its *Updates* page with what is new; *Install* there starts the update in the background (it takes a few
+seconds, the customer pages keep working). With *Install new versions automatically* (Settings) the daily look
+installs it by itself.
+
+Before anything changes, the plugin checks:
+
+- the publisher's signature on the release description (the plugin carries the public keys);
+- that the release is for the DirectAdmin plugin and newer than the installed version (never the same or an older
+  one);
+- the size and checksum of the downloaded package, and every file in it against the signed list (a file too many,
+  a missing or changed one, or a link stops the update).
+
+The installed version is then kept as a copy (`/var/lib/sslplugin-update/`, root only), the new files are put in
+place, the plugin's own update script runs and the new version must start and report its version. If it does not,
+the kept copy is put back by itself and that version is not installed automatically again. *Go back to version X*
+on the Updates page does the same by hand, one step back only. Settings, the overview and the customers'
+certificates and keys are not touched by an update or by going back.
+
+The check reaches `https://ggssl.com/cdn/releases/directadmin-unified/` and sends nothing about the server. It
+works with DirectAdmin's own PHP (sodium checks the signature). The same can be done on the command line as root:
+`/usr/local/bin/php -n /usr/local/directadmin/plugins/sslplugin/bin/update.php status | check | install | rollback`.
+
+Uploading a new `sslplugin.tar.gz` in the Plugin Manager still works too (and is the way from a version before
+0.11.0). Your settings, the overview and every customer's certificates and keys are kept. DirectAdmin's own
+"update URL" stays empty on purpose: it would install a package without any check.
 
 ### Remove
 
@@ -82,6 +107,7 @@ account; the certificate in place stays.
 | Renewal page | Where a customer buys the next period of a certificate, for example your client area. |
 | Alert e-mails | Mails to the customer when an order ends soon, validation waits for more than a day, an install or replacement keeps failing, or a certificate is about to expire. Each one is sent once. |
 | Send a copy to | Your own address, so you see what your customers are told. |
+| Install new versions automatically | Off by default: a new version is only shown, you install it on the Updates page. |
 | Test mode | Tokens are checked against the test environment. Test certificates are not trusted by browsers: keep it off on a server with real customers. |
 
 Alert mails are sent through the server's own mail system, from the address of the customer's reseller (or of
@@ -110,6 +136,8 @@ the administrator who created the account), with your name from the settings and
 - Root only runs the background job's schedule. For each customer it asks DirectAdmin for a short-lived login
   key, which is never written to disk.
 - Every form is tied to the DirectAdmin session.
+- Updates are installed only with a valid publisher signature, never an older or the same version again, and the
+  previous version is kept to go back to (see *Update*).
 
 ## Troubleshooting
 
