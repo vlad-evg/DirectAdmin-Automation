@@ -63,7 +63,7 @@ final class Updater
         return $data;
     }
 
-    /** The daily automatic install: never a version the administrator went back from (installing it by hand still works) */
+    /** The daily automatic install: never a version the administrator went back from or that did not start (by hand still works) */
     public function autoInstallable(): bool
     {
         $state = $this->state();
@@ -128,6 +128,7 @@ final class Updater
             return $this->finish(true, 'Version ' . $to . ' is installed.', $from, $to, $now, true);
         }
         $undo = $this->put($backup, $from, true);
+        $this->remember(['skip' => $to]); // not tried again by the daily automatic install
 
         return $this->finish(false, $problem . ($undo === '' ? ' Version ' . $from . ' was put back.' : ' Putting version ' . $from . ' back failed too: ' . $undo . ' Install the plugin by hand.'), $from, $to, $now, true);
     }

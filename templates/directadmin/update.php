@@ -45,7 +45,7 @@ $button = function (string $do, string $label, string $class = '') use ($e, $gua
         <pre class="sp-pre"><?= $e((string)$state['notes']) ?></pre>
 <?php endif; ?>
 <?php if ($state['available'] && $automatic && (string)$state['latest'] === (string)($state['skip'] ?? '')): ?>
-        <p class="sp-help">You went back from this version, so it is not installed automatically. Install it here when you want it.</p>
+        <p class="sp-help">This version was taken back once (by you, or because it did not start), so it is not installed automatically. Install it here when you want it.</p>
 <?php endif; ?>
         <p class="sp-help">Last looked: <?= $e($when($state['checked_at'] ?? 0)) ?>.<?= ($state['check_error'] ?? '') !== '' ? ' ' . $e((string)$state['check_error']) : '' ?></p>
         <div class="sp-row">
