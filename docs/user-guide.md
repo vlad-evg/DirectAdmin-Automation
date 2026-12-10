@@ -41,7 +41,8 @@ status:
 | Replaced | A newer order took over this website; the entry can be removed. |
 
 You also get an e-mail when something needs your attention, for example when the order ends soon or validation
-waits for more than a day.
+waits for more than a day. They go to your DirectAdmin contact address; under **E-mail alerts** on the list you can
+send them to another address or switch them off.
 
 ## On the certificate's page
 
@@ -58,6 +59,24 @@ waits for more than a day.
 
 If someone installs a different certificate on your website while your order is live, the plugin puts yours back
 within minutes. If you want to keep the other one, choose **Keep it** on the certificate's page.
+
+## If the certificate was replaced somewhere else
+
+If a new certificate is issued for your order somewhere else (for example in your provider's client area, with a
+private key made there), the page shows **Needs your decision**. Your website keeps its current certificate. Choose:
+
+- **Take over here:** a new certificate is requested with a key of this server; from then on this server replaces
+  it before it ends.
+- **I uploaded the key:** install the new certificate in DirectAdmin yourself (SSL Certificates, paste the
+  certificate together with its private key), then press the button. The plugin picks it up and adds the
+  intermediate certificates.
+- **Leave it to the other system:** this server stops replacing the certificate and only installs a new version
+  once its key is here.
+
+## Moved from another server
+
+After an account is moved or restored from another server, the list says so and nothing is checked or installed
+until you confirm that this server looks after your certificates.
 
 ## Questions
 
