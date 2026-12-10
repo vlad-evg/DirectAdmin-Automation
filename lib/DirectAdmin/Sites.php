@@ -321,17 +321,25 @@ final class Sites implements \SslPlugin\Panel\Sites
     }
 
     /**
-     * Whether DirectAdmin serves the domain's chain. A certificate pasted on DirectAdmin's own SSL page switches
-     * "Use a CA certificate" off, and the JSON API still lists the old chain file, so the website sends the
-     * certificate alone. Only main and addon domains have that switch; for the rest the JSON answer stands.
+     * Whether DirectAdmin serves the domain's chain. A certificate pasted on DirectAdmin's own SSL page writes its
+     * own SSLCertificateFile line into the domain's settings, and with "Use a CA certificate" off the website then
+     * sends the certificate alone, while the JSON API still lists the old chain file. A certificate saved through
+     * the JSON API leaves that line empty and is always served with its chain (its "CA certificate" switch reads
+     * off as well, so the switch alone says nothing). Only main and addon domains have these settings; for the
+     * rest, and whenever DirectAdmin does not answer, the JSON answer stands.
      */
     private function chainServed(string $domain): bool
     {
-        if ($this->parent($domain) !== self::plain($domain)) {
+        $domain = self::plain($domain);
+        if ($this->parent($domain) !== $domain) {
             return true;
         }
         try {
-            $answer = $this->api->command('CMD_API_SSL', ['domain' => self::plain($domain), 'view' => 'cacert'], false);
+            $settings = $this->api->command('CMD_API_ADDITIONAL_DOMAINS', [], false)[$domain] ?? null;
+            if (!is_array($settings) || trim((string)($settings['SSLCertificateFile'] ?? '')) === '') {
+                return true;
+            }
+            $answer = $this->api->command('CMD_API_SSL', ['domain' => $domain, 'view' => 'cacert'], false);
         } catch (ApiException $e) {
             return true;
         }
