@@ -30,11 +30,14 @@ done
 chown root:root data/config.json
 chmod 0644 data/config.json
 
-# the background job: every ten minutes, plus a daily look whether the websites still exist
+# the background job: every ten minutes, plus a daily look whether the websites still exist, plus a daily look
+# for a new signed version (at a time of its own on each server, so the update server is not asked all at once)
+UM=$(awk 'BEGIN { srand(); print int(rand() * 60) }'); UH=$(awk 'BEGIN { srand(); print int(rand() * 6) + 1 }')
 cat > /etc/cron.d/sslplugin <<CRON
 # SSL Certificates plugin for DirectAdmin: background runs (as each user, started by root)
 */10 * * * * root /usr/local/bin/php -n $DIR/bin/scheduler.php >/dev/null 2>&1
 37 4 * * * root /usr/local/bin/php -n $DIR/bin/scheduler.php --sites >/dev/null 2>&1
+$UM $UH * * * root /usr/local/bin/php -n $DIR/bin/update.php check --auto >/dev/null 2>&1
 CRON
 chmod 0644 /etc/cron.d/sslplugin
 

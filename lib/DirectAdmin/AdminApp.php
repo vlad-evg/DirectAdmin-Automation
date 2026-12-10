@@ -17,6 +17,7 @@ use SslPlugin\Whm\Settings;
  *                   account / from nobody (Hostname)
  *   ?page=settings  test mode, branding, links, alert e-mails (the same checks as the cPanel and Plesk plugins)
  *   ?page=log       what the background runs did lately
+ *   ?page=update    the signed self-update: a newer version, POST do=check / install / rollback (run in the background)
  */
 final class AdminApp
 {
@@ -34,6 +35,7 @@ final class AdminApp
         return match ($query['page'] ?? '') {
             'settings' => $this->settings($method, $post),
             'log'      => $this->view->render('directadmin/log', ['lines' => Plugin::tail(200), 'version' => Plugin::version()]),
+            'update'   => $this->update($method, $post),
             default    => $this->overview($method, $post),
         };
     }
@@ -70,6 +72,7 @@ final class AdminApp
             'scheduled' => is_file('/etc/cron.d/' . Plugin::ID),
             'sandbox'   => Settings::current(Plugin::CONFIG)['environment'] === 'sandbox',
             'version'   => Plugin::version(),
+            'newVersion' => ($update = self::updater()->state())['available'] ? (string)$update['latest'] : '',
             'pages'     => '/CMD_PLUGINS/' . Plugin::ID . '/index.html',
             'hostname'  => [
                 'name'      => $setting['name'] ?? Hostname::serverName(),
@@ -146,6 +149,65 @@ final class AdminApp
         }
 
         return $this->view->render('directadmin/settings', $state);
+    }
+
+    /** @param array<string,mixed> $post */
+    private function update(string $method, array $post): string
+    {
+        $flash = null;
+        if ($method === 'POST') {
+            $do = (string)($post['do'] ?? '');
+            if (!in_array($do, ['check', 'install', 'rollback'], true) || !$this->guard->accepts('update:' . $do, $method, $post)) {
+                $flash = ['tone' => 'warning', 'title' => 'Nothing was changed', 'text' => 'The page was open for too long. Please try again.'];
+            } elseif (self::updater()->state()['running']) {
+                $flash = ['tone' => 'info', 'title' => 'An update is already running', 'text' => 'Reload this page in a minute.'];
+            } elseif (!self::background('update.php', [$do])) {
+                $flash = ['tone' => 'danger', 'title' => 'Nothing was started', 'text' => 'The update could not be started from this page. Run ' . Plugin::DIR . '/bin/update.php ' . $do . ' as root.'];
+            } else {
+                Plugin::log('update: ' . $do . ' started from the administrator page by ' . $this->user);
+                if ($do === 'check') {
+                    usleep(1500000); // usually done by now: the page shows the answer
+                }
+                $flash = match ($do) {
+                    'check'   => ['tone' => 'success', 'title' => 'Looked for a new version', 'text' => 'If the answer is not shown yet, reload this page in a few seconds.'],
+                    'install' => ['tone' => 'success', 'title' => 'The update was started', 'text' => 'It takes about a minute. Reload this page to see the result. The certificate pages keep working meanwhile.'],
+                    default   => ['tone' => 'success', 'title' => 'Going back to the previous version', 'text' => 'It takes about a minute. Reload this page to see the result.'],
+                };
+            }
+        }
+
+        return $this->view->render('directadmin/update', [
+            'flash'     => $flash,
+            'state'     => self::updater()->state(),
+            'automatic' => Settings::current(Plugin::CONFIG)['updates'] === 'auto',
+            'signing'   => \SslPlugin\Update\Signature::available(),
+        ]);
+    }
+
+    /** Only reads the state here: checks and installs run in bin/update.php */
+    private static function updater(): Updater
+    {
+        $none = static fn (): never => throw new \LogicException('the page does not update');
+
+        return new Updater($none, $none, $none);
+    }
+
+    /**
+     * Starts a bin/ script as root in the background, detached from this page (an update replaces this page's own
+     * files while it runs).
+     *
+     * @param string[] $args
+     */
+    private static function background(string $script, array $args): bool
+    {
+        if (!function_exists('posix_geteuid') || posix_geteuid() !== 0) {
+            return false;
+        }
+        $command = 'exec ' . escapeshellarg(Plugin::PHP) . ' -n ' . escapeshellarg(Plugin::DIR . '/bin/' . $script) . ' ' . implode(' ', array_map('escapeshellarg', $args));
+        $shell   = is_executable('/usr/bin/setsid') ? '/usr/bin/setsid ' : '';
+        exec($shell . '/bin/sh -c ' . escapeshellarg($command) . ' </dev/null >/dev/null 2>&1 &', $out, $code);
+
+        return $code === 0;
     }
 
     /** Starts the scheduler in the background, detached from this page. */

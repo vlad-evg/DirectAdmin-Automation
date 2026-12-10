@@ -12,6 +12,7 @@
  * @var bool $scheduled  the cron entry exists
  * @var bool $sandbox
  * @var string $version
+ * @var string $newVersion  a newer signed version waits on the Updates page, '' when not
  * @var bool $reseller  a reseller's page: only its own account and the accounts it created, no server settings
  */
 use SslPlugin\View\View;
@@ -37,6 +38,7 @@ $ago = static function (int $time): string {
         <a class="sp-btn" href="<?= $e($pages) ?>">Add or manage certificates</a>
         <a class="sp-btn" href="<?= $e($self . '?page=log') ?>">Log</a>
         <a class="sp-btn" href="<?= $e($self . '?page=settings') ?>">Settings</a>
+        <a class="sp-btn" href="<?= $e($self . '?page=update') ?>">Updates</a>
         <form method="post" action="<?= $e($self) ?>">
             <input type="hidden" name="<?= $e($guard::FIELD) ?>" value="<?= $e($guard->token('run')) ?>">
             <input type="hidden" name="do" value="run">
@@ -48,6 +50,9 @@ $ago = static function (int $time): string {
 
 <?php if ($flash !== null): ?>
 <?= $this->part('notice', $flash) ?>
+<?php endif; ?>
+<?php if (($newVersion ?? '') !== '' && !($reseller ?? false)): ?>
+<?= $this->part('notice', ['tone' => 'info', 'title' => 'Version ' . $newVersion . ' is available', 'text' => 'See what is new and install it on the Updates page.', 'action' => '<a class="sp-btn" href="' . $e($self . '?page=update') . '">Updates</a>']) ?>
 <?php endif; ?>
 <?php if ($sandbox && !($reseller ?? false)): ?>
 <?= $this->part('notice', ['tone' => 'warning', 'title' => 'Test mode is on', 'text' => 'Tokens are checked against the test environment and certificates are not trusted by browsers. Switch it off in Settings before customers use the plugin.']) ?>
